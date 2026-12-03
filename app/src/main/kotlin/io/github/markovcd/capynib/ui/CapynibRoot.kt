@@ -8,6 +8,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -45,7 +46,8 @@ fun CapynibRoot(graph: AppGraph, captured: Flow<CapturedNote> = emptyFlow()) {
         }
     }
 
-    CapynibTheme {
+    val pureBlack by graph.theme.pureBlack.collectAsStateWithLifecycle()
+    CapynibTheme(pureBlack = pureBlack) {
         CompositionLocalProvider(LocalPhotos provides graph.photos) {
             val noteId = openNote
             when {

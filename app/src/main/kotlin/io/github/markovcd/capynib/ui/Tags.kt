@@ -99,4 +99,5 @@ object Tags {
     const val CHECK_SERVER = "check-server"
     const val SETTINGS_MESSAGE = "settings-message"
     const val TRASH_DAYS = "trash-days"
+    const val PURE_BLACK = "pure-black"
 }
