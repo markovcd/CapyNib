@@ -11,5 +11,8 @@ sealed interface SyncFailure {
     data class Unauthorized(override val message: String) : SyncFailure
 
     /** The server answered with an error, or with something that is not memos. */
-    data class Server(val httpStatus: Int, override val message: String) : SyncFailure
+    data class Server(val httpStatus: Int, override val message: String) : SyncFailure {
+        /** The server turned down this one request, such as a memo longer than it accepts, rather than failing to answer. */
+        val refused: Boolean get() = httpStatus in 400..499
+    }
 }

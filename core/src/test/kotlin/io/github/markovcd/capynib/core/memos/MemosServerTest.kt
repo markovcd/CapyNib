@@ -114,6 +114,22 @@ class MemosServerTest {
     }
 
     @Test
+    fun A_note_longer_than_memos_accepts_is_refused_and_the_others_still_arrive() = runTest {
+        val live = LiveMemos.connect()
+        val phone = stores.open("phone-")
+        val tablet = stores.open("tablet-")
+        val long = phone.create(++now, "", "x".repeat(MEMOS_CONTENT_LIMIT + 1), NoteColor.Default)
+        val short = phone.create(++now, "", "fits", NoteColor.Default)
+
+        val report = SyncEngine(phone, live.api(), live.server) { now }.sync()
+        SyncEngine(tablet, live.api(), live.server) { now }.sync()
+
+        assertTrue(report.failure.toString(), (report.failure as? SyncFailure.Server)?.refused == true)
+        assertEquals(listOf(long.id), phone.pending().map { it.note.id })
+        assertEquals(listOf(short.id), tablet.visible().map { it.id })
+    }
+
+    @Test
     fun A_notes_tags_are_the_ones_memos_lists_for_its_memo() = runTest {
         val live = LiveMemos.connect()
         val version = (live.api().serverVersion() as ApiResult.Ok).value.orEmpty()
@@ -162,5 +178,10 @@ class MemosServerTest {
         val result = HttpMemosApi(live.server, "memos_pat_wrong").listAll()
 
         assertTrue(result.toString(), (result as ApiResult.Failed).failure is SyncFailure.Unauthorized)
+    }
+
+    private companion object {
+        /** The most characters memos accepts in a memo's content by default. */
+        const val MEMOS_CONTENT_LIMIT = 8192
     }
 }
