@@ -44,10 +44,22 @@ internal val DarkColors = darkColorScheme(
     error = Color(0xFFFFB4AB),
 )
 
+/** The dark scheme on black, for OLED screens: the board and the open note go black, the note colors stay. */
+internal val PureBlackColors = DarkColors.copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceContainerHigh = Color(0xFF1A1F1E),
+)
+
+/** [pureBlack] applies only while the theme is dark. */
 @Composable
-fun CapynibTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun CapynibTheme(darkTheme: Boolean = isSystemInDarkTheme(), pureBlack: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = when {
+            !darkTheme -> LightColors
+            pureBlack -> PureBlackColors
+            else -> DarkColors
+        },
         typography = CapynibType.typography,
         content = content,
     )

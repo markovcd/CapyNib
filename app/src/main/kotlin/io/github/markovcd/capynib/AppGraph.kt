@@ -26,6 +26,7 @@ import io.github.markovcd.capynib.settings.KeystoreTokenCipher
 import io.github.markovcd.capynib.settings.SyncSettings
 import io.github.markovcd.capynib.settings.SyncSettingsStore
 import io.github.markovcd.capynib.settings.TokenCipher
+import io.github.markovcd.capynib.settings.ThemeSettingsStore
 import io.github.markovcd.capynib.settings.TrashSettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,8 @@ class AppGraph(
     val settings = SyncSettingsStore(context.getSharedPreferences("sync", Context.MODE_PRIVATE), cipher)
 
     val trash = TrashSettingsStore(context.getSharedPreferences("trash", Context.MODE_PRIVATE))
+
+    val theme = ThemeSettingsStore(context.getSharedPreferences("theme", Context.MODE_PRIVATE))
 
     val scheduler = SyncScheduler(scope, clock) { engine() }
 

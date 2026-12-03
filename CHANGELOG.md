@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- A pure black dark theme for OLED screens, in Settings.
+
 ### Fixes
 
 - A memos server on your local network can be reached over plain `http://`; anywhere else still needs `https://`.
