@@ -53,6 +53,7 @@ fun BoardScreen(model: BoardViewModel, onOpen: (String) -> Unit, onNew: (String)
         deleting = model.deleting.collectAsStateWithLifecycle().value,
         trashDays = model.trashDays.collectAsStateWithLifecycle().value,
         playing = model.playback.playing.collectAsStateWithLifecycle().value,
+        reminders = model.reminders.collectAsStateWithLifecycle().value,
     )
     val actions = BoardActions(
         onQuery = { model.query.value = it },

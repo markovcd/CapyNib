@@ -84,7 +84,8 @@ private const val EDITOR_PHOTO_PIXELS = 1080
  * opening to record presses it as the note opens. The photo button takes a photo with the camera app or copies in a
  * chosen image through [photos]; opening to take a photo opens the camera with the note, and a note left blank when
  * it is closed without a photo is left too. Once a recording or the camera has started, [onOpened] is told so it
- * starts once. Photos sit at the top of the note, and tapping one shows them full screen.
+ * starts once. Photos sit at the top of the note, and tapping one shows them full screen. The bell sets the note's
+ * [reminder], shown under the title.
  */
 @Composable
 fun EditorScreen(
@@ -93,11 +94,13 @@ fun EditorScreen(
     photos: PhotoIntake,
     playback: Playback,
     clock: () -> Long,
+    reminder: EditorReminder,
     opening: Opening,
     onOpened: () -> Unit,
     onClose: () -> Unit,
 ) {
     val note by editor.note.collectAsStateWithLifecycle()
+    val remindAt by reminder.at.collectAsStateWithLifecycle()
     val recordingSince by recorder.since.collectAsStateWithLifecycle()
     val playing by playback.playing.collectAsStateWithLifecycle()
     // Every way out of the note stops a clip that is recording, then does [last] to the note.
@@ -169,6 +172,7 @@ fun EditorScreen(
                         }
                     },
                     onTrash = { leave(editor::trash) },
+                    reminder = { ReminderButton(remindAt, reminder) },
                 )
             },
             bottomBar = {
@@ -206,6 +210,7 @@ fun EditorScreen(
                     modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp).testTag(Tags.TITLE),
                     readOnly = !editable,
                 )
+                remindAt?.let { ReminderChip(it, reminder, Modifier.padding(start = 20.dp, bottom = 6.dp)) }
                 if (checklist) {
                     ChecklistEditor(note.body, editor, editable, startTyping, fill)
                 } else {

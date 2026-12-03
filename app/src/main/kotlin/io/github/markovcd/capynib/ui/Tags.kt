@@ -99,4 +99,12 @@ object Tags {
     const val CHECK_SERVER = "check-server"
     const val SETTINGS_MESSAGE = "settings-message"
     const val TRASH_DAYS = "trash-days"
+    const val REMIND = "remind"
+    const val REMINDER = "reminder"
+    const val REMINDER_PICK = "reminder-pick"
+    const val REMINDER_REMOVE = "reminder-remove"
+
+    fun reminderChoice(name: String) = "reminder-choice-$name"
+
+    fun cardReminder(id: String) = "card-reminder-$id"
 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -71,6 +72,11 @@ class BoardViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     val trashDays: StateFlow<Int> = graph.trash.days
+
+    /** When each note with a reminder is set to remind, by note id. */
+    val reminders: StateFlow<Map<String, Long>> = graph.store.reminders.observeActive()
+        .map { list -> list.associate { it.noteId to it.at } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val playback: Playback = graph.playback
 

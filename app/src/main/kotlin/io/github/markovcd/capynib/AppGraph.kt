@@ -26,12 +26,16 @@ import io.github.markovcd.capynib.settings.KeystoreTokenCipher
 import io.github.markovcd.capynib.settings.SyncSettings
 import io.github.markovcd.capynib.settings.SyncSettingsStore
 import io.github.markovcd.capynib.settings.TokenCipher
+import io.github.markovcd.capynib.reminder.ReminderAlarms
+import io.github.markovcd.capynib.reminder.ReminderNotifications
 import io.github.markovcd.capynib.settings.TrashSettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
+import java.time.ZoneId
 
 /**
  * The app's long-lived objects, made once per process. Tests make their own with an in-memory
@@ -45,6 +49,7 @@ class AppGraph(
     cipher: TokenCipher = KeystoreTokenCipher(),
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     val clock: () -> Long = System::currentTimeMillis,
+    val zone: () -> ZoneId = ZoneId::systemDefault,
     private val apiFactory: (ServerAddress, String) -> MemosApi = ::HttpMemosApi,
     private val signInFactory: (ServerAddress) -> BrowserSignIn = { BrowserSignIn(it, "Capynib on ${Build.MODEL}") },
     private val browser: (String) -> Boolean = { openInBrowser(context, it) },
@@ -72,6 +77,24 @@ class AppGraph(
     val trash = TrashSettingsStore(context.getSharedPreferences("trash", Context.MODE_PRIVATE))
 
     val scheduler = SyncScheduler(scope, clock) { engine() }
+
+    private val reminderAlarms = ReminderAlarms(context)
+
+    private val reminderNotifications = ReminderNotifications(context)
+
+    /** Keeps the reminder alarm on the soonest reminder for as long as the process lives. */
+    fun keepReminderAlarms() {
+        scope.launch { store.reminders.observeActive().collect(reminderAlarms::scheduleNext) }
+    }
+
+    /** Notifies about every reminder that is due and takes it off, then sets the alarm for the next. */
+    fun notifyDueReminders() {
+        for (reminder in store.reminders.due(clock())) {
+            store.get(reminder.noteId)?.let(reminderNotifications::show)
+            store.reminders.clear(reminder.noteId)
+        }
+        reminderAlarms.scheduleNext(store.reminders.active())
+    }
 
     /** A client for [settings], or null when they name no usable server. */
     fun api(settings: SyncSettings): MemosApi? {

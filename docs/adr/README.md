@@ -13,3 +13,4 @@
 | [0009](0009-recordings-and-photos-are-attachments-of-their-notes-memo.md) | Recordings and photos are attachments of their note's memo |
 | [0010](0010-one-release-key-signs-every-store.md) | One release key signs Capynib in every store, and F-Droid publishes our APK when its own build matches it |
 | [0011](0011-plain-http-reaches-only-a-local-network.md) | Plain http reaches only a local network |
+| [0012](0012-reminders-stay-on-the-device.md) | Reminders stay on the device |
