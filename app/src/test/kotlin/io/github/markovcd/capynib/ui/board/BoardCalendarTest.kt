@@ -2,10 +2,12 @@ package io.github.markovcd.capynib.ui.board
 
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToKey
 import io.github.markovcd.capynib.AppGraph
 import io.github.markovcd.capynib.TestGraphs
@@ -111,6 +113,8 @@ class BoardCalendarTest {
         compose.awaitTag(Tags.day(later))
         compose.onNodeWithTag(Tags.day(later)).performClick()
 
+        // A month of six weeks pushes the day below the screen, where the grid has not drawn it yet.
+        compose.onNodeWithTag(Tags.CALENDAR).performScrollToNode(hasTestTag(Tags.DAY_EMPTY))
         compose.awaitTag(Tags.DAY_EMPTY)
         compose.onNodeWithTag(Tags.dayMarks(later), useUnmergedTree = true).assertDoesNotExist()
     }
