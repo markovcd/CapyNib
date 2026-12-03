@@ -5,6 +5,7 @@
 ### Fixes
 
 - A memos server on your local network can be reached over plain `http://`; anywhere else still needs `https://`.
+- The other notes still sync when one is longer than the memos server accepts.
 
 ## 0.2.0 - 2026-11-09
 

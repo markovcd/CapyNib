@@ -9,6 +9,7 @@ data class SyncReport(
     val deletedHere: Int = 0,
     val deletedThere: Int = 0,
     val conflicts: Int = 0,
+    val refused: Int = 0,
     val failure: SyncFailure? = null,
 ) {
     val succeeded: Boolean get() = failure == null

@@ -291,6 +291,20 @@ class SyncEngineTest {
     }
 
     @Test
+    fun A_note_the_server_refuses_stays_pending_and_the_others_are_still_sent() = runTest {
+        server.contentLimit = 20
+        val long = note(body = "x".repeat(21))
+        val short = note(body = "fits")
+
+        val report = engine.sync()
+
+        assertEquals(listOf(1, 1), listOf(report.sent, report.refused))
+        assertTrue((report.failure as SyncFailure.Server).refused)
+        assertEquals(setOf(short.id), server.memos.keys)
+        assertEquals(listOf(long.id), store.pending().map { it.note.id })
+    }
+
+    @Test
     fun A_create_whose_reply_was_lost_does_not_make_a_duplicate() = runTest {
         val note = note(body = "once")
         server.loseNextCreateReply = true
