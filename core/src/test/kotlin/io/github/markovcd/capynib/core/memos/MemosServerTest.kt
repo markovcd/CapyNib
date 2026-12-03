@@ -81,9 +81,24 @@ class MemosServerTest {
 
         val memos = (api.listAll() as ApiResult.Ok).value
         assertEquals(
-            setOf(MemoState("second draft", pinned = false, archived = true, kept.position), MemoState("trash me", pinned = false, archived = true, trashed.position)),
+            setOf(MemoState("second draft", pinned = false, archived = true, kept.position), MemoState("trash me\n\n#trash", pinned = false, archived = true, trashed.position)),
             memos.map { it.state }.toSet(),
         )
+    }
+
+    @Test
+    fun A_note_trashed_on_one_device_is_in_the_trash_on_another_through_memos() = runTest {
+        val live = LiveMemos.connect()
+        val phone = stores.open("phone-")
+        val tablet = stores.open("tablet-")
+        val note = phone.create(++now, "Old", "list", NoteColor.Sand)
+        phone.trash(note.id, ++now)
+
+        assertEquals(null, SyncEngine(phone, live.api(), live.server) { now }.sync().failure)
+        assertEquals(null, SyncEngine(tablet, live.api(), live.server) { now }.sync().failure)
+
+        val arrived = tablet.get(note.id)!!
+        assertEquals(listOf("Old", "list", NoteColor.Sand, true), listOf(arrived.title, arrived.body, arrived.color, arrived.inTrash))
     }
 
     @Test

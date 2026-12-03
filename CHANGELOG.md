@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- A note in the trash is in the trash on every device and tagged `#trash` in the memos web app.
 - A memos server on your local network can be reached over plain `http://`; anywhere else still needs `https://`.
 
 ## 0.2.0 - 2026-11-09

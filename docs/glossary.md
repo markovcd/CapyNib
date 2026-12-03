@@ -26,7 +26,7 @@ the docs, ADRs, comments, test names and commit messages.
 | **move** | Dragging a note to another place on the board. | `move` | reorder, sort |
 | **selection** | The notes picked by a long press, which the selection bar acts on together. | `Selection` | multi-select, checked (that is a checklist item) |
 | **archive** | Notes put away: off the board but kept and synced. | `archived` | trash (deleting is separate) |
-| **trash** | Deleted notes, kept for the days set in settings (a week by default) and read-only until restored or deleted for good. Their memos are archived meanwhile. | `trashedAt`, `Shelf.Trash`, `Trash` | bin, recycle bin, archive |
+| **trash** | Deleted notes, kept for the days set in settings (a week by default) and read-only until restored or deleted for good. Their memos are archived and tagged `#trash` meanwhile. | `trashedAt`, `Shelf.Trash`, `Trash` | bin, recycle bin, archive |
 | **shelf** | Which notes the board shows: the notes in use, the archive or the trash. | `Shelf` | tab, filter, view |
 | **delete forever** | Deleting a note for good, from the trash or when its days there are up. | `deleteForever` | purge (that is dropping the local row once the server agrees) |
 | **quick capture** | Starting a note from outside the board: a home screen widget, a launcher shortcut, the Quick Settings tile, or text or photos shared from another app. The note opens ready to type, recording or with the camera up, as its **opening** says. | `Capture`, `CaptureIntents` | quick note, share sheet |

@@ -35,7 +35,7 @@ tests against each memos release in [memos-versions.txt](memos-versions.txt) (0.
 weekly run tries `memos:stable`, the newest release.
 
 Each note is one private memo. The title is the memo's first-line heading and the color is a
-`#color/<name>` tag at the end, so notes read naturally in the memos web UI too. See
+`#color/<name>` tag at the end, followed by `#trash` while the note is in the trash, so notes read naturally in the memos web UI too. See
 [docs/adr/0002-a-note-is-one-memo.md](docs/adr/0002-a-note-is-one-memo.md). A note's recordings and
 photos are its memo's audio and image attachments ([docs/adr/0009-recordings-and-photos-are-attachments-of-their-notes-memo.md](docs/adr/0009-recordings-and-photos-are-attachments-of-their-notes-memo.md)).
 
