@@ -1,12 +1,14 @@
 package io.github.markovcd.capynib.core.sync
 
 import io.github.markovcd.capynib.core.memos.FakeMemosServer
+import io.github.markovcd.capynib.core.memos.SyncFailure
 import io.github.markovcd.capynib.core.note.Note
 import io.github.markovcd.capynib.core.store.TempStores
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -115,6 +117,23 @@ class RecordingSyncTest {
 
         assertEquals(mapOf(clip to "hum"), server.filesOf(note.id))
         assertEquals(emptyList<String>(), store.attachments.toUpload().map { it.id })
+    }
+
+    @Test
+    fun A_recording_the_server_refuses_waits_while_the_others_are_sent_and_downloaded() = runTest {
+        server.put("web", "From the web")
+        server.attach("rec1", "web", "voice.webm", "audio/webm", "spoken".encodeToByteArray())
+        server.attachmentLimit = 4
+        val note = store.create(++now, "Idea")
+        val long = record(note, "a long hum")
+        val short = record(note, "hum")
+
+        val report = engine.sync()
+
+        assertTrue((report.failure as SyncFailure.Server).refused)
+        assertEquals(mapOf(short to "hum"), server.filesOf(note.id))
+        assertEquals(listOf(long), store.attachments.toUpload().map { it.id })
+        assertEquals(mapOf("rec1" to "spoken"), clipsOf("web"))
     }
 
     @Test

@@ -25,6 +25,9 @@ class FakeMemosServer : MemosApi {
     /** The longest content accepted; memos refuses longer content with a client error. */
     var contentLimit = Int.MAX_VALUE
 
+    /** The largest attachment accepted, in bytes; memos refuses a larger one with a client error. */
+    var attachmentLimit = Int.MAX_VALUE
+
     var calls = 0
         private set
     private var clock = 1_000L
@@ -83,6 +86,7 @@ class FakeMemosServer : MemosApi {
         if (offline) return unreachable
         val memo = memos[memoId] ?: return ApiResult.NotFound
         if (id in files) return ApiResult.Failed(SyncFailure.Server(500, "attachment $id exists"))
+        if (bytes.size > attachmentLimit) return ApiResult.Failed(SyncFailure.Server(429, "attachments/$id: quota exceeded"))
         files[id] = bytes
         memos[memoId] = memo.copy(attachments = memo.attachments + ServerAttachment(id, fileName, type, ++clock))
         if (loseNextAttachReply) {
