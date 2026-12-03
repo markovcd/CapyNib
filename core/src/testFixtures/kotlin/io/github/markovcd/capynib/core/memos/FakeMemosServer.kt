@@ -22,6 +22,12 @@ class FakeMemosServer : MemosApi {
     /** Answers updates as a memos that ignores the archived state would. */
     var ignoresArchive = false
 
+    /** The longest content accepted; memos refuses longer content with a client error. */
+    var contentLimit = Int.MAX_VALUE
+
+    /** The largest attachment accepted, in bytes; memos refuses a larger one with a client error. */
+    var attachmentLimit = Int.MAX_VALUE
+
     var calls = 0
         private set
     private var clock = 1_000L
@@ -48,6 +54,7 @@ class FakeMemosServer : MemosApi {
         calls++
         if (offline) return unreachable
         if (id in memos) return ApiResult.AlreadyExists
+        if (state.content.length > contentLimit) return tooLong(id)
         memos[id] = ServerMemo(id, state, ++clock, clock)
         if (loseNextCreateReply) {
             loseNextCreateReply = false
@@ -60,6 +67,7 @@ class FakeMemosServer : MemosApi {
         calls++
         if (offline) return unreachable
         val memo = memos[id] ?: return ApiResult.NotFound
+        if (state.content.length > contentLimit) return tooLong(id)
         memos[id] = memo.copy(state = if (ignoresArchive) state.copy(archived = memo.state.archived) else state, updatedAt = ++clock)
         return ApiResult.Ok(memos.getValue(id))
     }
@@ -78,6 +86,7 @@ class FakeMemosServer : MemosApi {
         if (offline) return unreachable
         val memo = memos[memoId] ?: return ApiResult.NotFound
         if (id in files) return ApiResult.Failed(SyncFailure.Server(500, "attachment $id exists"))
+        if (bytes.size > attachmentLimit) return ApiResult.Failed(SyncFailure.Server(429, "attachments/$id: quota exceeded"))
         files[id] = bytes
         memos[memoId] = memo.copy(attachments = memo.attachments + ServerAttachment(id, fileName, type, ++clock))
         if (loseNextAttachReply) {
@@ -118,4 +127,6 @@ class FakeMemosServer : MemosApi {
     }
 
     private val unreachable = ApiResult.Failed(SyncFailure.Unreachable("fake server is offline"))
+
+    private fun tooLong(id: String) = ApiResult.Failed(SyncFailure.Server(400, "memos/$id: content too long (max $contentLimit characters)"))
 }

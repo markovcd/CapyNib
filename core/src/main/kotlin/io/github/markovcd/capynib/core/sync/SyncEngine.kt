@@ -17,12 +17,14 @@ import io.github.markovcd.capynib.core.store.Trash
  * Notes that have been in the trash for [trashDays] are deleted first. Then pull: a memo that
  * changed on the server replaces a note with no local edits; when both sides changed, the local edit
  * wins and the server's version is kept as a new note, so nothing is lost ([PullStep]). Then push every note with
- * local edits. Notes are created on the server under their own id, so a create that is retried after
+ * local edits. A note the server refuses, such as one longer than it accepts, stays pending and the rest are
+ * still pushed; the sync reports the first refusal. Notes are created on the server under their own id, so a create that is retried after
  * a lost reply updates instead of duplicating. Notes last synced with another [server] or user are
  * sent to this one as new.
  *
  * A note's recordings and photos are its memo's audio and image attachments. They follow the memo's
- * list of them, and are sent once the memo exists, deleted there, and downloaded, after the notes.
+ * list of them, and are sent once the memo exists, deleted there, and downloaded, after the notes. One the
+ * server refuses, such as a file larger than it accepts, waits to be sent while the rest still sync.
  */
 class SyncEngine(
     private val store: NoteStore,
@@ -43,8 +45,10 @@ class SyncEngine(
         }
         val pulled = pull(serverMemos)
         val pushed = push(pulled)
-        if (pushed.failure != null) return pushed
-        return pushed.copy(failure = pushAttachments() ?: downloadAttachments())
+        if (pushed.failure?.isRefusal == false) return pushed
+        val uploaded = pushAttachments()
+        if (uploaded?.isRefusal == false) return pushed.copy(failure = uploaded)
+        return pushed.copy(failure = downloadAttachments() ?: pushed.failure ?: uploaded)
     }
 
     private fun pull(serverMemos: List<ServerMemo>): SyncReport {
@@ -107,6 +111,7 @@ class SyncEngine(
 
     private suspend fun push(pulled: SyncReport): SyncReport {
         var report = pulled
+        var refusal: SyncFailure? = null
         for (local in store.pending()) {
             when {
                 local.deleted -> {
@@ -116,15 +121,24 @@ class SyncEngine(
                 // An empty note is never sent; one that was emptied waits until it has content again.
                 local.note.isBlank -> Unit
                 else -> {
-                    pushNote(local)?.let { return report.copy(failure = it) }
-                    report = report.copy(sent = report.sent + 1)
+                    val failure = pushNote(local)
+                    when {
+                        failure == null -> report = report.copy(sent = report.sent + 1)
+                        failure.isRefusal -> {
+                            refusal = refusal ?: failure
+                            report = report.copy(refused = report.refused + 1)
+                        }
+                        else -> return report.copy(failure = failure)
+                    }
                 }
             }
         }
-        return report
+        return report.copy(failure = refusal)
     }
 
+    /** The failure that stopped the uploads, or else the first refusal. */
     private suspend fun pushAttachments(): SyncFailure? {
+        var refusal: SyncFailure? = null
         for (id in store.attachments.toDelete()) {
             when (val result = api.detach(id)) {
                 is ApiResult.Ok, ApiResult.NotFound -> store.attachments.purge(id)
@@ -142,10 +156,11 @@ class SyncEngine(
                 is ApiResult.Ok, ApiResult.AlreadyExists -> store.attachments.markSent(attachment.id)
                 // The memo went meanwhile; the next pull forgets it and sends both again.
                 ApiResult.NotFound -> Unit
-                is ApiResult.Failed -> return result.failure
+                is ApiResult.Failed ->
+                    if (result.failure.isRefusal) refusal = refusal ?: result.failure else return result.failure
             }
         }
-        return null
+        return refusal
     }
 
     private suspend fun downloadAttachments(): SyncFailure? {
@@ -191,4 +206,6 @@ class SyncEngine(
                     SyncFailure.Server(0, "memo ${local.note.id} could neither be created nor updated")
             }
         }
+
+    private val SyncFailure.isRefusal: Boolean get() = this is SyncFailure.Server && refused
 }
