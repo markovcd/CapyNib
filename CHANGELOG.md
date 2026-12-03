@@ -9,6 +9,7 @@
 
 ### Fixes
 
+- A note in the trash is in the trash on every device and tagged `#trash` in the memos web app.
 - A memos server on your local network can be reached over plain `http://`; anywhere else still needs `https://`.
 - The other notes still sync when one is longer than the memos server accepts, and the other recordings and photos when one is larger.
 

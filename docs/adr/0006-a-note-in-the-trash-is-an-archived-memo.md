@@ -24,3 +24,15 @@ trash; a memo is normal or archived, and deleting one is final.
 - Another device and the memos web app see a trashed note as archived, and lose it when the
   device that trashed it deletes it for good.
 - Delete forever, from the trash, asks first and then deletes at once, as delete did before.
+
+## Amendment (2026-12-03)
+
+A trashed note's memo also ends with a `#trash` tag line, after the color (`MemoCodec`), so every
+device and the memos web app can tell the trash from the archive.
+
+- A memo that is archived and tagged arrives in the trash, as trashed when the memo last changed.
+  Its own archived flag is not on the server, so restoring it there puts it on the board.
+- A memo untagged elsewhere leaves the trash; one archived and never tagged, written before the tag,
+  leaves a note already in the trash where it is.
+- Each device empties the trash on its own days, and the first to delete the memo deletes it everywhere.
+- A device on an earlier version shows the tag as the body's last line.

@@ -38,6 +38,11 @@ class MemoCodecTest {
     }
 
     @Test
+    fun A_note_in_the_trash_ends_with_the_trash_tag() {
+        assertEquals("# T\n\nbody\n\n#color/sand\n\n#trash", MemoCodec.encode(MemoContent("T", "body", NoteColor.Sand, trashed = true)))
+    }
+
+    @Test
     fun Every_note_reads_back_as_the_same_note() {
         val cases = listOf(
             MemoContent("", "", NoteColor.Default),
@@ -55,6 +60,13 @@ class MemoCodecTest {
             MemoContent("", "\nlead and trail\n", NoteColor.Blossom),
             MemoContent("T", "\n\nx", NoteColor.Default),
             MemoContent("# hash title", "body", NoteColor.Default),
+            MemoContent("", "#trash", NoteColor.Default),
+            MemoContent("", "#trash", NoteColor.Sand),
+            MemoContent("", "#trash", NoteColor.Default, trashed = true),
+            MemoContent("", "#color/sand", NoteColor.Default, trashed = true),
+            MemoContent("T", "", NoteColor.Default, trashed = true),
+            MemoContent("", "", NoteColor.Default, trashed = true),
+            MemoContent("T", "body", NoteColor.Coral, trashed = true),
         )
         val failures = cases.filter { roundTrip(it) != it }.map { "$it -> ${roundTrip(it)}" }
         assertEquals("first failures: ${failures.take(3)}", 0, failures.size)
@@ -63,13 +75,14 @@ class MemoCodecTest {
     @Test
     fun Random_notes_read_back_as_the_same_notes() {
         val random = Random(42)
-        val pieces = listOf("", " ", "#", "# ", "\\", "#color/", "#color/sand", "#color/default", "- [ ] ", "- [x] ", "a", "\n")
+        val pieces = listOf("", " ", "#", "# ", "\\", "#color/", "#color/sand", "#color/default", "#trash", "- [ ] ", "- [x] ", "a", "\n")
         fun text(maxPieces: Int) = (0 until random.nextInt(maxPieces)).joinToString("") { pieces.random(random) }
         val failures = (1..5000).mapNotNull {
             val content = MemoContent(
                 title = text(4).replace("\n", ""),
                 body = text(12),
                 color = NoteColor.entries.random(random),
+                trashed = random.nextBoolean(),
             )
             val back = roundTrip(content)
             if (back == content) null else "$content -> $back"

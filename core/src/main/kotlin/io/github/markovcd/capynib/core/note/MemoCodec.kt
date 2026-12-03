@@ -9,16 +9,19 @@ package io.github.markovcd.capynib.core.note
  * body lines, with - [ ] items
  *
  * #color/sand
+ *
+ * #trash
  * ```
  *
- * The title is the memo's first-line H1 (memos shows it as the title too) and the color is a
- * trailing tag, so both survive editing in the memos web UI. A body line that would be misread as
+ * The title is the memo's first-line H1 (memos shows it as the title too), the color is a
+ * trailing tag and a note in the trash ends with the `#trash` tag, so all three survive editing in the memos web UI. A body line that would be misread as
  * either (or that starts with a backslash) is written with a leading backslash, which keeps
  * `decode(encode(x)) == x` for every note.
  */
 object MemoCodec {
     private const val TITLE_PREFIX = "# "
     private const val COLOR_PREFIX = "#color/"
+    private const val TRASH = "#trash"
     private const val ESCAPE = '\\'
 
     fun encode(content: MemoContent): String {
@@ -36,6 +39,7 @@ object MemoCodec {
             if (hasTitle) add(TITLE_PREFIX + content.title)
             if (lines.isNotEmpty()) add(lines.joinToString("\n"))
             if (hasColor) add(COLOR_PREFIX + content.color.key)
+            if (content.trashed) add(TRASH)
         }
         return parts.joinToString("\n\n")
     }
@@ -47,6 +51,12 @@ object MemoCodec {
         if (lines.isNotEmpty() && lines.first().startsWith(TITLE_PREFIX)) {
             title = lines.removeAt(0).removePrefix(TITLE_PREFIX)
             if (lines.isNotEmpty() && lines.first().isEmpty()) lines.removeAt(0)
+        }
+
+        val trashed = lines.lastOrNull() == TRASH
+        if (trashed) {
+            lines.removeAt(lines.lastIndex)
+            if (lines.isNotEmpty() && lines.last().isEmpty()) lines.removeAt(lines.lastIndex)
         }
 
         var color = NoteColor.Default
@@ -64,12 +74,12 @@ object MemoCodec {
             lines[lines.lastIndex] = lines.last().substring(1)
         }
 
-        return MemoContent(title, lines.joinToString("\n"), color)
+        return MemoContent(title, lines.joinToString("\n"), color, trashed)
     }
 
     private fun needsEscapeAsFirst(line: String) = line.startsWith(TITLE_PREFIX) || line.startsWith(ESCAPE)
 
-    private fun needsEscapeAsLast(line: String) = colorOf(line) != null || line.startsWith(ESCAPE)
+    private fun needsEscapeAsLast(line: String) = colorOf(line) != null || line == TRASH || line.startsWith(ESCAPE)
 
     private fun colorOf(line: String): NoteColor? =
         if (line.startsWith(COLOR_PREFIX)) {
