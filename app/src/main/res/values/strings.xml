@@ -128,6 +128,9 @@
     <string name="settings_trash_section">Trash</string>
     <string name="settings_trash_days">Days deleted notes stay in the trash</string>
     <string name="settings_trash_days_help">From %1$d to %2$d days</string>
+    <string name="settings_look_section">Look</string>
+    <string name="settings_pure_black">Pure black dark theme</string>
+    <string name="settings_pure_black_help">A black background while the phone is in dark mode, for OLED screens</string>
     <string name="settings_not_connected">Not connected. Notes stay on this phone.</string>
 
     <string name="capture_new_note">New note</string>

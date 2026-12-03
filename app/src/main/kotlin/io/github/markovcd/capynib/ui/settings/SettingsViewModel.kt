@@ -35,6 +35,8 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     /** The trash days as typed; kept only while it is a number in [Trash.DAYS]. */
     val trashDays = MutableStateFlow(graph.trash.days.value.toString())
 
+    val pureBlack: StateFlow<Boolean> = graph.theme.pureBlack
+
     /** What is saved; the screen offers Disconnect while it names a server, and the ways to connect otherwise. */
     val saved: StateFlow<SyncSettings> = graph.settings.settings
 
@@ -90,6 +92,8 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
             }
         }
     }
+
+    fun setPureBlack(on: Boolean) = graph.theme.save(on)
 
     fun setTrashDays(text: String) {
         trashDays.value = text

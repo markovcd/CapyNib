@@ -128,7 +128,7 @@ icon set is fine if it covers the same meanings.
 
 | Token | File |
 |---|---|
-| App color scheme (light and dark) | `app/src/main/kotlin/io/github/markovcd/capynib/ui/theme/Theme.kt` (`LightColors`, `DarkColors`) |
+| App color scheme (light and dark) | `app/src/main/kotlin/io/github/markovcd/capynib/ui/theme/Theme.kt` (`LightColors`, `DarkColors`, and `PureBlackColors`, the dark scheme on black) |
 | Note palette (light and dark) | `app/src/main/kotlin/io/github/markovcd/capynib/ui/theme/NoteColors.kt` (`light`, `dark` maps); the only place note colors are defined |
 | Typography | `ui/theme/CapynibType.kt` (Figtree in `res/font/`, license in `licenses/`) |
 | Sync status icon colors | `ui/theme/SyncToneColor.kt` |

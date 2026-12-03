@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -23,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -54,6 +57,7 @@ fun SettingsScreen(model: SettingsViewModel, onClose: () -> Unit) {
     val status by model.status.collectAsStateWithLifecycle()
     val saved by model.saved.collectAsStateWithLifecycle()
     val trashDays by model.trashDays.collectAsStateWithLifecycle()
+    val pureBlack by model.pureBlack.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
     val fieldShape = RoundedCornerShape(12.dp)
     BackHandler(onBack = onClose)
@@ -159,6 +163,18 @@ fun SettingsScreen(model: SettingsViewModel, onClose: () -> Unit) {
                 shape = fieldShape,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
+            Text(stringResource(R.string.settings_look_section).uppercase(), style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = pureBlack, role = Role.Switch, onValueChange = model::setPureBlack).testTag(Tags.PURE_BLACK),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_pure_black), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_pure_black_help), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                Switch(checked = pureBlack, onCheckedChange = null)
+            }
         }
     }
 }

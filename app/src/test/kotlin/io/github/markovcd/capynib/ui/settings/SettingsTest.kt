@@ -30,7 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** Connecting to a server, signing in, checking it and the trash setting, over a fake server. */
+/** Connecting to a server, signing in, checking it, and the trash and theme settings, over a fake server. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
 class SettingsTest {
@@ -186,6 +186,17 @@ class SettingsTest {
         compose.onNodeWithTag(Tags.TRASH_TOGGLE).performClick()
         graph.store.trash(graph.store.create(graph.clock(), title = "in the trash").id, graph.clock())
         compose.awaitText("Notes in the trash are deleted after 30 days")
+    }
+
+    @Test
+    fun Settings_turn_the_dark_theme_pure_black_and_back() {
+        compose.onNodeWithTag(Tags.SETTINGS).performClick()
+
+        compose.onNodeWithTag(Tags.PURE_BLACK).performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { graph.theme.pureBlack.value }
+
+        compose.onNodeWithTag(Tags.PURE_BLACK).performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { !graph.theme.pureBlack.value }
     }
 
     @Test
