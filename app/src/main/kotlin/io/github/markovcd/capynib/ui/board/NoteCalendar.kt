@@ -82,6 +82,7 @@ internal fun NoteCalendar(calendar: CalendarMonth, state: BoardState, actions: B
                 selected = note.id in selection.ids,
                 playing = state.playing,
                 onPlay = actions.onPlay,
+                reminderAt = state.reminders[note.id],
                 onOpen = { if (selection.isActive) actions.selection.toggle(note.id) else actions.onOpen(note.id) },
             )
         }

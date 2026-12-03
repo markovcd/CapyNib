@@ -3,6 +3,7 @@ package io.github.markovcd.capynib.core.store
 import io.github.markovcd.capynib.core.note.Note
 import io.github.markovcd.capynib.core.note.NoteColor
 import io.github.markovcd.capynib.core.note.Photo
+import io.github.markovcd.capynib.core.note.Reminder
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -246,6 +247,31 @@ class NoteStoreTest {
         val note = store.get("old")!!
         assertEquals(listOf("clip" to 1_500L), note.recordings.map { it.id to it.durationMillis })
         assertEquals(listOf("pic"), note.photos.map { it.id })
+    }
+
+    @Test
+    fun A_database_from_before_reminders_keeps_its_notes_and_takes_a_reminder() {
+        val path = folder.newFile("v6.db").absolutePath
+        DriverManager.getConnection("jdbc:sqlite:$path").use { db ->
+            db.createStatement().use { sql ->
+                sql.executeUpdate(V1_SCHEMA)
+                sql.executeUpdate("ALTER TABLE note ADD COLUMN trashed_at INTEGER")
+                sql.executeUpdate("ALTER TABLE note ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
+                sql.executeUpdate("ALTER TABLE note ADD COLUMN synced_position INTEGER")
+                sql.executeUpdate("CREATE TABLE account (id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL)")
+                sql.executeUpdate(V5_RECORDING_SCHEMA)
+                sql.executeUpdate("ALTER TABLE recording RENAME TO attachment")
+                sql.executeUpdate("CREATE INDEX attachment_note ON attachment(note_id)")
+                sql.executeUpdate("INSERT INTO note(id, title, body, color, pinned, archived, created_at, updated_at, position) VALUES ('old', 'Kept', '', 'sand', 0, 0, 5, 6, 7)")
+                sql.executeUpdate("PRAGMA user_version = 6")
+            }
+        }
+        val store = TempStores.open(path, { "id" })
+
+        store.reminders.set("old", at = 9)
+
+        assertEquals("Kept", store.get("old")!!.title)
+        assertEquals(listOf(Reminder("old", 9)), store.reminders.active())
     }
 
     @Test

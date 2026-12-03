@@ -16,6 +16,8 @@ server (or another device) come back.
    widget and **New audio note** open a new note already recording. The image button beside it takes a
    photo or adds an image from the phone; photos sit at the top of the note and its card, and tapping
    one in the note shows it full screen. The camera widget opens the camera, and the photo becomes a new note.
+   The bell at the top of a note sets a reminder (later today, tomorrow, next week, or a date and time you pick);
+   the phone notifies you then, and the note's card shows when. Reminders stay on the phone.
 3. To sync, open **Settings** (gear on the board), enter your memos address (`http://` works only for a
    server on your local network; anything else needs `https://`), and either tap
    **Sign in with browser** or paste a personal access token (memos web UI: Settings, then Access

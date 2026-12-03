@@ -10,6 +10,8 @@ import io.github.markovcd.capynib.AppGraph
 import io.github.markovcd.capynib.CapynibApp
 import io.github.markovcd.capynib.capture.CaptureIntents
 import io.github.markovcd.capynib.capture.CapturedNote
+import io.github.markovcd.capynib.core.note.Opening
+import io.github.markovcd.capynib.reminder.ReminderNotifications
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -34,6 +36,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun capture(intent: Intent) {
+        ReminderNotifications.noteToOpen(intent)?.let {
+            captured.trySend(CapturedNote(it, Opening.Read))
+            return
+        }
         val capture = CaptureIntents.capture(intent) ?: return
         val photos = CaptureIntents.sharedPhotos(intent, packageName)
         if (photos.isEmpty()) {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,6 +41,7 @@ import io.github.markovcd.capynib.core.note.Recording
 import io.github.markovcd.capynib.ui.PhotoGrid
 import io.github.markovcd.capynib.ui.RecordingPlayer
 import io.github.markovcd.capynib.ui.Tags
+import io.github.markovcd.capynib.ui.reminderText
 import io.github.markovcd.capynib.ui.theme.Ink
 import io.github.markovcd.capynib.ui.theme.NoteColors
 
@@ -51,7 +53,15 @@ private const val CARD_PHOTO_PIXELS = 540
  * its recordings as small players, and its tags; a picked note wears a thick outline.
  */
 @Composable
-fun NoteCard(note: Note, selected: Boolean, playing: PlayingClip?, onPlay: (Recording) -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun NoteCard(
+    note: Note,
+    selected: Boolean,
+    playing: PlayingClip?,
+    onPlay: (Recording) -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    reminderAt: Long? = null,
+) {
     Card(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().semantics { this.selected = selected }.testTag(Tags.card(note.id)),
@@ -92,6 +102,7 @@ fun NoteCard(note: Note, selected: Boolean, playing: PlayingClip?, onPlay: (Reco
             note.recordings.forEach { recording ->
                 RecordingPlayer(recording, playing, onPlay = { onPlay(recording) }, onRemove = null, compact = true)
             }
+            reminderAt?.let { CardReminder(it, Modifier.testTag(Tags.cardReminder(note.id))) }
             val tags = remember(note.title, note.body) { NoteTags.of(note) }
             if (tags.isNotEmpty()) {
                 FlowRow(
@@ -103,6 +114,20 @@ fun NoteCard(note: Note, selected: Boolean, playing: PlayingClip?, onPlay: (Reco
                 }
             }
         }
+    }
+}
+
+/** When the note will remind, in a small pill like a tag's. */
+@Composable
+private fun CardReminder(at: Long, modifier: Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = Ink.TAG))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Alarm, contentDescription = null, modifier = Modifier.size(12.dp))
+        Text(reminderText(at), style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 

@@ -63,6 +63,7 @@ fun CapynibRoot(graph: AppGraph, captured: Flow<CapturedNote> = emptyFlow()) {
                             model.photos,
                             model.playback,
                             model.clock,
+                            model.reminder,
                             opening,
                             onOpened = { opening = Opening.Read },
                             onClose = { openNote = null },

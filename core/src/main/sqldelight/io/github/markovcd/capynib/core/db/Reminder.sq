@@ -1,0 +1,21 @@
+-- A reminder on a note: when the phone notifies about it, in epoch milliseconds. On this device only;
+-- memos has no reminders (ADR 0012). A note keeps one reminder at most.
+CREATE TABLE reminder (
+    note_id TEXT NOT NULL PRIMARY KEY,
+    at INTEGER NOT NULL
+);
+
+set:
+INSERT OR REPLACE INTO reminder(note_id, at) VALUES (?, ?);
+
+clear:
+DELETE FROM reminder WHERE note_id = ?;
+
+ofNote:
+SELECT at FROM reminder WHERE note_id = ?;
+
+-- Reminders on notes in use: not deleted and not in the trash, soonest first.
+active:
+SELECT reminder.note_id, reminder.at FROM reminder JOIN note ON note.id = reminder.note_id
+WHERE note.deleted = 0 AND note.trashed_at IS NULL
+ORDER BY reminder.at, reminder.note_id;

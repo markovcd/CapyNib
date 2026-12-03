@@ -1,0 +1,5 @@
+-- Reminders on notes, kept on this device only (ADR 0012).
+CREATE TABLE reminder (
+    note_id TEXT NOT NULL PRIMARY KEY,
+    at INTEGER NOT NULL
+);
