@@ -8,6 +8,7 @@ import io.github.markovcd.capynib.core.db.CapynibDatabase
 import io.github.markovcd.capynib.core.db.Note as NoteRow
 import io.github.markovcd.capynib.core.db.Attachment as AttachmentRow
 import io.github.markovcd.capynib.core.memos.MemoState
+import io.github.markovcd.capynib.core.note.MemoCodec
 import io.github.markovcd.capynib.core.note.MemoContent
 import io.github.markovcd.capynib.core.note.Note
 import io.github.markovcd.capynib.core.note.NoteColor
@@ -128,28 +129,43 @@ class NoteStore(
     }
 
     /** Replaces the note with the server's copy, unless it was edited after [expectedVersion]; returns whether it did. */
-    fun applyServer(id: String, expectedVersion: Long, content: MemoContent, state: MemoState, updatedAt: Long): Boolean =
-        queries.applyServer(
+    fun applyServer(id: String, expectedVersion: Long, content: MemoContent, state: MemoState, updatedAt: Long): Boolean {
+        val stored = stored(id)
+        val trashedAt = when {
+            // A memo taken out of the archive elsewhere takes the note out of the trash.
+            !state.archived -> null
+            content.trashed -> stored?.note?.trashedAt ?: updatedAt
+            // Untagged elsewhere: restored to the archive. Never tagged: trashed here before the tag was written.
+            stored?.synced?.let { MemoCodec.decode(it.content).trashed } == true -> null
+            else -> stored?.note?.trashedAt
+        }
+        return queries.applyServer(
             title = content.title,
             body = content.body,
             color = content.color.key,
             pinned = state.pinned,
             archived = state.archived,
+            trashed_at = trashedAt,
             updated_at = updatedAt,
             position = state.position,
             synced_content = state.content,
             id = id,
             expected_version = expectedVersion,
         ).value == 1L
+    }
 
+    /** A memo tagged `#trash` and archived arrives in the trash, as trashed when the memo last changed. */
     fun insertFromServer(id: String, content: MemoContent, state: MemoState, createdAt: Long, updatedAt: Long) {
+        val trashed = content.trashed && state.archived
         queries.insertFromServer(
             id = id,
             title = content.title,
             body = content.body,
             color = content.color.key,
             pinned = state.pinned,
-            archived = state.archived,
+            archived = state.archived && !trashed,
+            trashed_at = if (trashed) updatedAt else null,
+            synced_archived = state.archived,
             created_at = createdAt,
             updated_at = updatedAt,
             position = state.position,

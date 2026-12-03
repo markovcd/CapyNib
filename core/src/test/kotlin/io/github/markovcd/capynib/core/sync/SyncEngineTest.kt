@@ -180,7 +180,7 @@ class SyncEngineTest {
 
         store.trash(note.id, ++now)
         engine.sync()
-        assertEquals(MemoState("bye", false, true, note.position), server.memos.getValue(note.id).state)
+        assertEquals(MemoState("bye\n\n#trash", false, true, note.position), server.memos.getValue(note.id).state)
 
         now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds
         val report = engine.sync()
@@ -240,13 +240,70 @@ class SyncEngineTest {
         store.trash(note.id, ++now)
         engine.sync()
 
-        server.put(note.id, "v2 from web", archived = true)
+        server.put(note.id, "v2 from web\n\n#trash", archived = true)
         engine.sync()
 
         val stored = store.get(note.id)!!
         assertEquals(listOf("v2 from web", false), listOf(stored.body, stored.archived))
         assertTrue(stored.inTrash)
         assertEquals(emptyList<String>(), store.pending().map { it.note.id })
+    }
+
+    @Test
+    fun A_note_trashed_on_one_device_is_in_the_trash_on_another() = runTest {
+        val tabletStore = stores.open("t")
+        val tablet = SyncEngine(tabletStore, server, FakeMemosServer.ADDRESS) { now }
+        val kept = note(body = "kept")
+        val binned = note(body = "binned")
+        engine.sync()
+        tablet.sync()
+
+        store.trash(binned.id, ++now)
+        engine.sync()
+        tablet.sync()
+        val fresh = stores.open("f")
+        SyncEngine(fresh, server, FakeMemosServer.ADDRESS) { now }.sync()
+
+        for (device in listOf(tabletStore, fresh)) {
+            assertEquals(listOf(kept.id), device.visible().filterNot { it.inTrash }.map { it.id })
+            val trashed = device.get(binned.id)!!
+            assertEquals(listOf("binned", true, false), listOf(trashed.body, trashed.inTrash, trashed.archived))
+        }
+    }
+
+    @Test
+    fun A_note_restored_from_the_trash_elsewhere_leaves_the_trash_here() = runTest {
+        val tabletStore = stores.open("t")
+        val tablet = SyncEngine(tabletStore, server, FakeMemosServer.ADDRESS) { now }
+        val note = note(body = "wanted after all")
+        store.trash(note.id, ++now)
+        engine.sync()
+        tablet.sync()
+
+        tabletStore.restore(note.id, ++now)
+        tablet.sync()
+        engine.sync()
+
+        val back = store.get(note.id)!!
+        assertEquals(listOf(null, false), listOf(back.trashedAt, back.archived))
+    }
+
+    @Test
+    fun A_note_trashed_before_memos_were_tagged_stays_in_the_trash_when_its_memo_changes() = runTest {
+        val note = note(body = "v1")
+        engine.sync()
+        store.trash(note.id, ++now)
+        engine.sync()
+        // The memo as a version that archived trashed notes without the tag wrote it.
+        server.put(note.id, "v1", archived = true)
+        store.acceptServer(note.id, server.memos.getValue(note.id).state)
+
+        server.put(note.id, "v2 from web", archived = true)
+        engine.sync()
+
+        val stored = store.get(note.id)!!
+        assertEquals("v2 from web", stored.body)
+        assertTrue(stored.inTrash)
     }
 
     @Test
