@@ -29,6 +29,8 @@ class EditorViewModel(graph: AppGraph, noteId: String) : ViewModel() {
 
     val clock: () -> Long = graph.clock
 
+    val reminder = EditorReminder(graph.store.reminders, noteId, viewModelScope, graph.clock, graph.zone)
+
     /** Leaving the note keeps a clip still recording. */
     override fun onCleared() {
         recorder.stop()

@@ -23,4 +23,5 @@ internal data class BoardState(
     val deleting: Set<String>,
     val trashDays: Int,
     val playing: PlayingClip?,
+    val reminders: Map<String, Long>,
 )

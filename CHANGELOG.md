@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- Reminders: the bell in a note sets a time for the phone to remind you, shown on the note's card.
+
 ### Fixes
 
 - A memos server on your local network can be reached over plain `http://`; anywhere else still needs `https://`.

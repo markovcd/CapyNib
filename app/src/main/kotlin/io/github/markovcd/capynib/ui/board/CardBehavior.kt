@@ -17,4 +17,5 @@ internal class CardBehavior(
     val onSwiped: (String, Swipe) -> Unit,
     val playing: PlayingClip?,
     val onPlay: (Recording) -> Unit,
+    val reminders: Map<String, Long>,
 )

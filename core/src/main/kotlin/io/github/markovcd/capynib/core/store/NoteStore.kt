@@ -37,6 +37,9 @@ class NoteStore(
     /** The notes' recordings and photos. */
     val attachments = AttachmentStore(database.attachmentQueries, files, newId)
 
+    /** The notes' reminders. */
+    val reminders = ReminderStore(database.reminderQueries, dispatcher)
+
     fun observeVisible(): Flow<List<Note>> =
         combine(
             queries.visible().asFlow().mapToList(dispatcher),
@@ -189,6 +192,7 @@ class NoteStore(
     fun purge(id: String) {
         val files = queries.transactionWithResult {
             queries.purge(id)
+            reminders.clear(id)
             attachments.idsOf(id)
         }
         files.forEach(attachments::purge)

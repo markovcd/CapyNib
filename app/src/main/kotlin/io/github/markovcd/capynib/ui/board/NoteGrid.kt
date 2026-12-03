@@ -131,6 +131,7 @@ internal fun NoteGrid(content: BoardContent, state: BoardState, actions: BoardAc
             actions.onSwiped,
             state.playing,
             actions.onPlay,
+            state.reminders,
         )
         section(R.string.board_pinned.takeIf { content.pinned.isNotEmpty() }, Tags.PINNED, drag.shown(content.pinned), card)
         section(R.string.board_others.takeIf { content.pinned.isNotEmpty() && content.others.isNotEmpty() }, Tags.OTHERS, drag.shown(content.others), card)
@@ -248,6 +249,7 @@ private fun LazyStaggeredGridScope.section(heading: Int?, tag: String, notes: Li
                 selected = note.id in card.selection.ids,
                 playing = card.playing,
                 onPlay = card.onPlay,
+                reminderAt = card.reminders[note.id],
                 onOpen = { if (card.selection.isActive) card.onToggle(note.id) else card.onOpen(note.id) },
             )
         }

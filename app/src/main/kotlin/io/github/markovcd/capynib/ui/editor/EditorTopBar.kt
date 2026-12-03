@@ -36,6 +36,7 @@ internal fun EditorTopBar(
     onPin: () -> Unit,
     onArchive: () -> Unit,
     onTrash: () -> Unit,
+    reminder: @Composable () -> Unit,
 ) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -57,6 +58,7 @@ internal fun EditorTopBar(
                     Icon(Icons.Outlined.DeleteForever, contentDescription = stringResource(R.string.editor_delete_forever))
                 }
             } else {
+                reminder()
                 IconButton(onClick = onPin, modifier = Modifier.testTag(Tags.PIN)) {
                     if (pinned) {
                         Icon(Icons.Filled.PushPin, contentDescription = stringResource(R.string.editor_unpin))

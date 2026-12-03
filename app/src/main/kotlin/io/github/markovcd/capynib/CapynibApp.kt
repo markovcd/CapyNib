@@ -18,6 +18,7 @@ class CapynibApp : Application() {
     override fun onCreate() {
         super.onCreate()
         SyncWorker.schedule(this)
+        graph.keepReminderAlarms()
         NetworkWatcher.start(this) { graph.scheduler.requestSync(immediate = true) }
         ProcessLifecycleOwner.get().lifecycle.addObserver(ForegroundSync())
     }
