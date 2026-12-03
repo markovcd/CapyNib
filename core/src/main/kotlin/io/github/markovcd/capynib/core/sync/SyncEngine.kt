@@ -23,7 +23,8 @@ import io.github.markovcd.capynib.core.store.Trash
  * sent to this one as new.
  *
  * A note's recordings and photos are its memo's audio and image attachments. They follow the memo's
- * list of them, and are sent once the memo exists, deleted there, and downloaded, after the notes.
+ * list of them, and are sent once the memo exists, deleted there, and downloaded, after the notes. One the
+ * server refuses, such as a file larger than it accepts, waits to be sent while the rest still sync.
  */
 class SyncEngine(
     private val store: NoteStore,
@@ -45,7 +46,9 @@ class SyncEngine(
         val pulled = pull(serverMemos)
         val pushed = push(pulled)
         if (pushed.failure?.isRefusal == false) return pushed
-        return pushed.copy(failure = pushAttachments() ?: downloadAttachments() ?: pushed.failure)
+        val uploaded = pushAttachments()
+        if (uploaded?.isRefusal == false) return pushed.copy(failure = uploaded)
+        return pushed.copy(failure = downloadAttachments() ?: pushed.failure ?: uploaded)
     }
 
     private fun pull(serverMemos: List<ServerMemo>): SyncReport {
@@ -133,7 +136,9 @@ class SyncEngine(
         return report.copy(failure = refusal)
     }
 
+    /** The failure that stopped the uploads, or else the first refusal. */
     private suspend fun pushAttachments(): SyncFailure? {
+        var refusal: SyncFailure? = null
         for (id in store.attachments.toDelete()) {
             when (val result = api.detach(id)) {
                 is ApiResult.Ok, ApiResult.NotFound -> store.attachments.purge(id)
@@ -151,10 +156,11 @@ class SyncEngine(
                 is ApiResult.Ok, ApiResult.AlreadyExists -> store.attachments.markSent(attachment.id)
                 // The memo went meanwhile; the next pull forgets it and sends both again.
                 ApiResult.NotFound -> Unit
-                is ApiResult.Failed -> return result.failure
+                is ApiResult.Failed ->
+                    if (result.failure.isRefusal) refusal = refusal ?: result.failure else return result.failure
             }
         }
-        return null
+        return refusal
     }
 
     private suspend fun downloadAttachments(): SyncFailure? {
