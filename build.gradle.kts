@@ -13,7 +13,7 @@ buildscript {
         gradlePluginPortal()
     }
     dependencies {
-        val kotlin = "2.4.21"
+        val kotlin = "2.5.0"
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin")
         classpath("org.jetbrains.kotlin:kotlin-serialization:$kotlin")
         classpath("org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlin")
