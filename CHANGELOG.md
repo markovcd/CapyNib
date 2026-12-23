@@ -6,6 +6,7 @@
 
 - A pure black dark theme for OLED screens, in Settings.
 - Reminders: the bell in a note sets a time for the phone to remind you, shown on the note's card.
+- Pull the board down to sync now.
 
 ### Fixes
 

@@ -3,9 +3,14 @@ package io.github.markovcd.capynib.ui.board
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Edit
@@ -13,6 +18,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -54,6 +60,7 @@ fun BoardScreen(model: BoardViewModel, onOpen: (String) -> Unit, onNew: (String)
         trashDays = model.trashDays.collectAsStateWithLifecycle().value,
         playing = model.playback.playing.collectAsStateWithLifecycle().value,
         reminders = model.reminders.collectAsStateWithLifecycle().value,
+        refreshing = model.refreshing.collectAsStateWithLifecycle().value,
     )
     val actions = BoardActions(
         onQuery = { model.query.value = it },
@@ -82,6 +89,7 @@ fun BoardScreen(model: BoardViewModel, onOpen: (String) -> Unit, onNew: (String)
         onMove = model::move,
         onUndo = model::undo,
         onChangeShown = model::changeShown,
+        onRefresh = model::refresh,
     )
     BoardLayout(state, actions)
 }
@@ -130,23 +138,32 @@ private fun BoardLayout(state: BoardState, actions: BoardActions) {
             if (state.calendar != null) NoteCalendar(state.calendar, state, actions, Modifier.padding(padding))
             return@Scaffold
         }
-        if (state.content.isEmpty) {
-            Box(Modifier.fillMaxSize().padding(padding).testTag(Tags.EMPTY_BOARD), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(
-                        when (state.shelf) {
-                            Shelf.Notes -> R.string.board_empty
-                            Shelf.Archive -> R.string.board_archive_empty
-                            Shelf.Trash -> R.string.board_trash_empty
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            return@Scaffold
+        PullToRefreshBox(state.refreshing, actions.onRefresh, Modifier.fillMaxSize().padding(padding)) {
+            if (state.content.isEmpty) EmptyBoard(state.shelf) else NoteGrid(state.content, state, actions, Modifier)
         }
-        NoteGrid(state.content, state, actions, Modifier.padding(padding))
+    }
+}
+
+/** What the board says when [shelf] holds no notes; it scrolls so the board can still be pulled down. */
+@Composable
+private fun EmptyBoard(shelf: Shelf) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().height(maxHeight).testTag(Tags.EMPTY_BOARD),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(
+                    when (shelf) {
+                        Shelf.Notes -> R.string.board_empty
+                        Shelf.Archive -> R.string.board_archive_empty
+                        Shelf.Trash -> R.string.board_trash_empty
+                    },
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

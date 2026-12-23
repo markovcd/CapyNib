@@ -66,6 +66,9 @@ class BoardViewModel(private val graph: AppGraph) : ViewModel() {
     /** The notes waiting for a yes before they are deleted forever; empty when nothing is asked. */
     val deleting = MutableStateFlow<Set<String>>(emptySet())
 
+    /** Whether a sync the user pulled for is still running. */
+    val refreshing = MutableStateFlow(false)
+
     init {
         // Without a server nothing else empties the trash.
         viewModelScope.launch(Dispatchers.IO) { graph.emptyTrash() }
@@ -165,6 +168,16 @@ class BoardViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun undo(change: BoardChange) {
         write { change.undo(graph.store, graph.clock()) }
+    }
+
+    /** Syncs now, as the user pulled the board down to ask. */
+    fun refresh() {
+        if (refreshing.value) return
+        refreshing.value = true
+        viewModelScope.launch(Dispatchers.IO) {
+            graph.scheduler.syncNow()
+            refreshing.value = false
+        }
     }
 
     /** The snackbar for [change] is gone, so it is not offered again. */

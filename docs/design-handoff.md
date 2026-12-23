@@ -66,7 +66,8 @@ quiet.
   card, a swipe right pins or unpins it. In the archive a swipe right unarchives and left deletes; in
   the trash a swipe right restores and left deletes forever, after asking. The trash's selection bar
   offers restore and delete forever. Archive, unarchive, delete and restore
-  from the board show a snackbar with Undo.
+  from the board show a snackbar with Undo. Pulling the board down syncs at once, with Material's
+  pull-to-refresh spinner until the sync ends.
 - Floating buttons: a "New note" button showing only a pencil, and a smaller "New list" button
   with a checkbox above it.
 

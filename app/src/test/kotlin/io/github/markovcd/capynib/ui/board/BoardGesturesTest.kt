@@ -9,15 +9,19 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import io.github.markovcd.capynib.AppGraph
 import io.github.markovcd.capynib.TestGraphs
+import io.github.markovcd.capynib.core.memos.FakeMemosServer
 import io.github.markovcd.capynib.core.note.NoteColor
+import io.github.markovcd.capynib.settings.SyncSettings
 import io.github.markovcd.capynib.ui.CapynibRoot
 import io.github.markovcd.capynib.ui.Tags
 import io.github.markovcd.capynib.ui.awaitNoTag
 import io.github.markovcd.capynib.ui.awaitTag
+import io.github.markovcd.capynib.ui.awaitText
 import io.github.markovcd.capynib.ui.waitForStore
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -34,11 +38,13 @@ class BoardGesturesTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val server = FakeMemosServer()
+
     private lateinit var graph: AppGraph
 
     @Before
     fun start() {
-        graph = TestGraphs.create()
+        graph = TestGraphs.create(server)
         compose.setContent { CapynibRoot(graph) }
     }
 
@@ -52,6 +58,17 @@ class BoardGesturesTest {
     private fun longPress(id: String) = compose.onNodeWithTag(Tags.card(id)).performTouchInput { longClick() }
 
     private fun center(id: String): Offset = compose.onNodeWithTag(Tags.card(id)).fetchSemanticsNode().boundsInRoot.center
+
+    @Test
+    fun Pulling_the_board_down_syncs_and_shows_notes_written_elsewhere() {
+        notes("here")
+        graph.settings.save(SyncSettings(FakeMemosServer.ADDRESS, "token"))
+        server.put("m1", "written elsewhere")
+
+        compose.onNodeWithTag(Tags.BOARD).performTouchInput { swipeDown() }
+
+        compose.awaitText("written elsewhere")
+    }
 
     @Test
     fun A_long_press_picks_a_note_and_a_tap_then_picks_another_instead_of_opening_it() {

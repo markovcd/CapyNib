@@ -26,4 +26,5 @@ internal class BoardActions(
     val onMove: (String, Int) -> Unit,
     val onUndo: (BoardChange) -> Unit,
     val onChangeShown: (BoardChange) -> Unit,
+    val onRefresh: () -> Unit,
 )
