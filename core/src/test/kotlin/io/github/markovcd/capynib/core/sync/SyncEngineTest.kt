@@ -3,6 +3,7 @@ package io.github.markovcd.capynib.core.sync
 import io.github.markovcd.capynib.core.board.BoardContent
 import io.github.markovcd.capynib.core.memos.FakeMemosServer
 import io.github.markovcd.capynib.core.memos.MemoState
+import io.github.markovcd.capynib.core.memos.MemosApi
 import io.github.markovcd.capynib.core.memos.ServerAddress
 import io.github.markovcd.capynib.core.memos.SyncFailure
 import io.github.markovcd.capynib.core.note.NoteColor
@@ -562,5 +563,84 @@ class SyncEngineTest {
         val report = SyncEngine(store, server, FakeMemosServer.ADDRESS) { now }.sync()
 
         assertEquals(0, report.sent)
+    }
+
+    @Test
+    fun Sending_the_edits_alone_reads_only_the_edited_notes_memo() = runTest {
+        val edited = note(body = "v1")
+        val other = note(body = "other")
+        engine.sync()
+        server.put(other.id, "other, edited in memos")
+        store.save(store.get(edited.id)!!.copy(body = "v2"), ++now)
+        val new = note(body = "new")
+
+        val report = engine.syncEdits()
+
+        assertEquals(listOf(2, 0, null), listOf(report.sent, report.received, report.failure))
+        assertEquals(listOf("v2", "new"), listOf(edited, new).map { server.memos.getValue(it.id).state.content })
+        assertEquals("other", store.get(other.id)!!.body)
+        assertEquals(1, server.listings)
+    }
+
+    @Test
+    fun Sending_the_edits_alone_keeps_an_edit_made_on_the_server_since_as_a_conflict_copy() = runTest {
+        val note = note(body = "v1")
+        engine.sync()
+        server.put(note.id, "typed in memos")
+        store.save(store.get(note.id)!!.copy(body = "typed here"), ++now)
+
+        val report = engine.syncEdits()
+
+        assertEquals(1, report.conflicts)
+        assertEquals("typed here", server.memos.getValue(note.id).state.content)
+        assertEquals(setOf("typed here", "typed in memos"), store.visible().map { it.body }.toSet())
+        assertEquals(setOf("typed here", "typed in memos"), server.memos.values.map { it.state.content }.toSet())
+    }
+
+    @Test
+    fun Sending_the_edits_alone_creates_an_edited_note_again_that_is_gone_from_the_server() = runTest {
+        val note = note(body = "v1")
+        engine.sync()
+        server.memos.remove(note.id)
+        store.save(store.get(note.id)!!.copy(body = "v2"), ++now)
+
+        engine.syncEdits()
+
+        assertEquals("v2", server.memos.getValue(note.id).state.content)
+        assertEquals(emptyList<String>(), store.pending().map { it.note.id })
+    }
+
+    @Test
+    fun Sending_the_edits_alone_deletes_what_was_deleted_here_and_leaves_the_trash_to_a_full_sync() = runTest {
+        val deleted = note(body = "gone")
+        val expired = note(body = "restored elsewhere, perhaps")
+        engine.sync()
+        store.deleteForever(deleted.id, ++now)
+        store.trash(expired.id, ++now)
+        now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds
+
+        engine.syncEdits()
+
+        assertEquals(setOf(expired.id), server.memos.keys)
+        assertTrue(store.get(expired.id)!!.inTrash)
+    }
+
+    @Test
+    fun A_note_first_edited_while_the_edits_are_sent_waits_until_its_memo_was_read() = runTest {
+        val first = note(body = "first")
+        val second = note(body = "second")
+        engine.sync()
+        store.save(store.get(first.id)!!.copy(body = "first, edited"), ++now)
+        server.put(second.id, "second, edited in memos")
+        val typing = object : MemosApi by server {
+            override suspend fun find(id: String) = server.find(id).also {
+                store.save(store.get(second.id)!!.copy(body = "second, edited here"), ++now)
+            }
+        }
+
+        SyncEngine(store, typing, FakeMemosServer.ADDRESS) { now }.syncEdits()
+
+        assertEquals(listOf("first, edited", "second, edited in memos"), listOf(first, second).map { server.memos.getValue(it.id).state.content })
+        assertEquals(listOf(second.id), store.pending().map { it.note.id })
     }
 }

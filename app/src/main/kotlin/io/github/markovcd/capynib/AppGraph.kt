@@ -144,7 +144,7 @@ class AppGraph(
      * a sync, which first hears whether another device restored them.
      */
     fun emptyTrash() {
-        if (engine() == null) store.emptyTrash(clock(), trash.days.value) else scheduler.requestSync()
+        if (engine() == null) store.emptyTrash(clock(), trash.days.value) else scheduler.requestSync(full = true)
     }
 
     private fun engine(): SyncEngine? {

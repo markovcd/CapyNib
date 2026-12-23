@@ -52,6 +52,9 @@ class HttpMemosApi(
         return ApiResult.Ok(memos)
     }
 
+    override suspend fun find(id: String): ApiResult.Lookup<ServerMemo> =
+        memoReply(id, Request.Builder().url(api("memos/$id")).get())
+
     override suspend fun create(id: String, state: MemoState): ApiResult<ServerMemo> {
         val url = api("memos").newBuilder().addQueryParameter("memoId", id).build()
         val body = buildJsonObject {
@@ -75,14 +78,18 @@ class HttpMemosApi(
             put("state", if (state.archived) STATE_ARCHIVED else STATE_NORMAL)
             put("createTime", Instant.ofEpochSecond(state.position).toString())
         }
-        return when (val result = call<MemoDto>(Request.Builder().url(url).patch(body.toString().toRequestBody(jsonType)))) {
+        return memoReply(id, Request.Builder().url(url).patch(body.toString().toRequestBody(jsonType)))
+    }
+
+    /** The memo [id] that [request] answers with. */
+    private suspend fun memoReply(id: String, request: Request.Builder): ApiResult.Lookup<ServerMemo> =
+        when (val result = call<MemoDto>(request)) {
             is ApiResult.Ok -> when (val memo = result.value.toServerMemo()) {
                 is ApiResult.Ok -> memo
                 is ApiResult.Failed -> memo
             }
             else -> result.lookupFailure("memos/$id")
         }
-    }
 
     override suspend fun delete(id: String): ApiResult.Lookup<Unit> =
         when (val result = call<ErrorDto>(Request.Builder().url(api("memos/$id")).delete())) {

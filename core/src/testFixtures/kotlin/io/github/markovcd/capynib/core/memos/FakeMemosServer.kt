@@ -30,6 +30,10 @@ class FakeMemosServer : MemosApi {
 
     var calls = 0
         private set
+
+    /** How many times every memo was listed. */
+    var listings = 0
+        private set
     private var clock = 1_000L
 
     /** A memo created or edited on the server by someone else, such as the memos web UI. An edit keeps its position; a new memo goes on top. */
@@ -47,7 +51,14 @@ class FakeMemosServer : MemosApi {
     override suspend fun listAll(): ApiResult.Answer<List<ServerMemo>> {
         calls++
         if (offline) return unreachable
+        listings++
         return ApiResult.Ok(memos.values.toList())
+    }
+
+    override suspend fun find(id: String): ApiResult.Lookup<ServerMemo> {
+        calls++
+        if (offline) return unreachable
+        return memos[id]?.let { ApiResult.Ok(it) } ?: ApiResult.NotFound
     }
 
     override suspend fun create(id: String, state: MemoState): ApiResult<ServerMemo> {

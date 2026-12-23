@@ -28,7 +28,7 @@ class ServerCheck(private val api: MemosApi, private val probeId: String = UUID.
         val created = MemoState(PROBE_TEXT, pinned = false, archived = false, position = PROBE_POSITION)
         val createdOk = record(Capability.CreateWithId, problem(api.create(probeId, created)) { it.id == probeId && it.state == created })
         if (!createdOk) {
-            for (rest in listOf(Capability.Update, Capability.ListArchived, Capability.Recordings, Capability.Delete)) record(rest, NEEDS_CREATE)
+            for (rest in listOf(Capability.Find, Capability.Update, Capability.ListArchived, Capability.Recordings, Capability.Delete)) record(rest, NEEDS_CREATE)
             // A create can write the memo and still fail, such as when the call that sets its place is refused.
             val cleared = when (api.delete(probeId)) {
                 is ApiResult.Ok, ApiResult.NotFound -> true
@@ -36,6 +36,8 @@ class ServerCheck(private val api: MemosApi, private val probeId: String = UUID.
             }
             return ApiResult.Ok(ServerReport(version, results, leftover = probeId.takeUnless { cleared }))
         }
+
+        record(Capability.Find, problem(api.find(probeId)) { it.id == probeId && it.state == created })
 
         val changed = MemoState("$PROBE_TEXT Changed.", pinned = true, archived = true, position = PROBE_POSITION + 3_600)
         val updatedOk = record(Capability.Update, problem(api.update(probeId, changed)) { it.state == changed })

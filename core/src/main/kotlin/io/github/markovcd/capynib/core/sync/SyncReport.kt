@@ -9,6 +9,7 @@ data class SyncReport(
     val deletedHere: Int = 0,
     val deletedThere: Int = 0,
     val conflicts: Int = 0,
+    /** Notes, recordings and photos the server turned down. */
     val refused: Int = 0,
     val failure: SyncFailure? = null,
 ) {

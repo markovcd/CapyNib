@@ -28,3 +28,14 @@ is one. Memos has no change feed or push; its timestamps have one-second resolut
 - Comparing content rather than timestamps makes change detection exact, at the cost of listing
   every memo on each sync. That is fine for a personal notes collection; paging by `update_time`
   is the next step if it ever is not.
+
+## Amendment (2026-12-23)
+
+At 2,000 notes a listing is about 1.5 MB, and typing would ask for one at every pause. A sync asked for by typing
+sends the edits alone (`SyncEngine.syncEdits`) while every memo was listed in the last five minutes.
+
+- The memo of each edited note is read by its id before the edit is sent, so an edit made on the server since
+  still becomes a conflict copy.
+- Opening the app and every minute while it is open, pulling the board down, leaving the app, the background
+  worker, and the first sync after a failure list every memo. Changes made elsewhere arrive with those, and only
+  those empty the trash.

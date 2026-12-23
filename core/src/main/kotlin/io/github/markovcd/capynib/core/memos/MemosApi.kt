@@ -5,6 +5,9 @@ interface MemosApi {
     /** Every memo the user owns, normal and archived. */
     suspend fun listAll(): ApiResult.Answer<List<ServerMemo>>
 
+    /** The memo [id] as the server has it, normal or archived. */
+    suspend fun find(id: String): ApiResult.Lookup<ServerMemo>
+
     /** Creates a memo with a chosen [id], so a retried create can never make a duplicate. */
     suspend fun create(id: String, state: MemoState): ApiResult<ServerMemo>
 

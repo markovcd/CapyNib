@@ -34,11 +34,9 @@ class SyncEngine(
     private val trashDays: Int = Trash.DEFAULT_DAYS,
     private val clock: () -> Long,
 ) {
+    /** Takes every change made on the server, then sends the local edits. */
     suspend fun sync(): SyncReport {
-        when (val user = api.currentUser()) {
-            is ApiResult.Ok -> store.syncWith("${user.value}@$server")
-            is ApiResult.Failed -> return SyncReport(failure = user.failure)
-        }
+        signIn()?.let { return SyncReport(failure = it) }
         val serverMemos = when (val listed = api.listAll()) {
             is ApiResult.Ok -> listed.value
             is ApiResult.Failed -> return SyncReport(failure = listed.failure)
@@ -46,65 +44,101 @@ class SyncEngine(
         val pulled = pull(serverMemos)
         // After the pull, which takes a note restored elsewhere out of the trash.
         store.emptyTrash(clock(), trashDays)
-        val pushed = push(pulled)
+        return send(pulled, store.pending() + store.syncedWithTrashTagInUse().filter { it.ownsTrashTag })
+    }
+
+    /**
+     * Sends the local edits without listing every memo, which costs the more the more notes there are. The memo of
+     * each edited note is read first, so an edit made on the server since is kept as [sync] would keep it. Other
+     * changes on the server wait for the next [sync], and so does emptying the trash, which has to hear of a restore.
+     */
+    suspend fun syncEdits(): SyncReport {
+        signIn()?.let { return SyncReport(failure = it) }
+        var report = SyncReport()
+        val read = mutableSetOf<String>()
+        for (local in store.pending()) {
+            if (!local.onServer || local.deleted || local.note.isBlank) continue
+            report = when (val found = api.find(local.note.id)) {
+                is ApiResult.Ok -> take(found.value, report)
+                ApiResult.NotFound -> forgetGone(local, report)
+                is ApiResult.Failed -> return report.copy(failure = found.failure)
+            }
+            read += local.note.id
+        }
+        // A note first edited while this sync ran has not been read; it goes with the next.
+        return send(report, store.pending().filter { !it.onServer || it.deleted || it.note.id in read })
+    }
+
+    private suspend fun signIn(): SyncFailure? =
+        when (val user = api.currentUser()) {
+            is ApiResult.Ok -> {
+                store.syncWith("${user.value}@$server")
+                null
+            }
+            is ApiResult.Failed -> user.failure
+        }
+
+    private suspend fun send(pulled: SyncReport, notes: List<StoredNote>): SyncReport {
+        val pushed = push(pulled, notes)
         if (pushed.failure?.isRefusal == false) return pushed
-        val uploaded = pushAttachments()
-        if (uploaded?.isRefusal == false) return pushed.copy(failure = uploaded)
-        return pushed.copy(failure = downloadAttachments() ?: pushed.failure ?: uploaded)
+        val uploaded = pushAttachments(pushed)
+        if (uploaded.failure?.isRefusal == false) return uploaded
+        return uploaded.copy(failure = downloadAttachments() ?: uploaded.failure)
     }
 
     private fun pull(serverMemos: List<ServerMemo>): SyncReport {
-        var report = SyncReport()
         val byId = serverMemos.associateBy { it.id }
-
-        for (memo in serverMemos) {
-            val local = store.stored(memo.id)
-            report = when (val step = PullStep.of(local, memo.state)) {
-                PullStep.Insert -> {
-                    store.insertFromServer(memo.id, memo.state.toContent(), memo.state, memo.createdAt, memo.updatedAt, clock())
-                    report.copy(received = report.received + 1)
-                }
-                PullStep.InStep -> report
-                PullStep.Claim -> {
-                    store.acceptServer(memo.id, memo.state)
-                    report
-                }
-                is PullStep.Take ->
-                    if (store.applyServer(memo.id, step.version, memo.state.withoutLeftoverTrashTag(local).toContent(), memo.state, memo.updatedAt, clock())) {
-                        step.position?.let { store.move(mapOf(memo.id to it)) }
-                        report.copy(received = report.received + 1)
-                    } else {
-                        // Edited while this sync ran: treat as both sides changed on the next sync.
-                        report
-                    }
-                is PullStep.Keep -> {
-                    step.position?.let { store.move(mapOf(memo.id to it)) }
-                    store.acceptServer(memo.id, memo.state)
-                    report
-                }
-                PullStep.Conflict -> {
-                    keepServerCopy(memo.state.withoutLeftoverTrashTag(local))
-                    store.acceptServer(memo.id, memo.state)
-                    report.copy(conflicts = report.conflicts + 1)
-                }
-            }
-            if (store.stored(memo.id)?.deleted == false) {
-                store.attachments.sync(memo.id, memo.attachments.filter { StoredAttachment.isKept(it.type) })
-            }
-        }
-
-        for (local in store.onServer()) {
-            if (local.note.id in byId) continue
-            report = if (local.hasLocalEdits && !local.deleted) {
-                store.forgetServer(local.note.id)
-                report
-            } else {
-                store.purge(local.note.id)
-                if (local.deleted) report else report.copy(deletedHere = report.deletedHere + 1)
-            }
-        }
-        return report
+        val taken = serverMemos.fold(SyncReport()) { report, memo -> take(memo, report) }
+        return store.onServer().filter { it.note.id !in byId }.fold(taken) { report, local -> forgetGone(local, report) }
     }
+
+    /** Brings the note of [memo] in line with it, as its [PullStep] says. */
+    private fun take(memo: ServerMemo, report: SyncReport): SyncReport {
+        val local = store.stored(memo.id)
+        val taken = when (val step = PullStep.of(local, memo.state)) {
+            PullStep.Insert -> {
+                store.insertFromServer(memo.id, memo.state.toContent(), memo.state, memo.createdAt, memo.updatedAt, clock())
+                report.copy(received = report.received + 1)
+            }
+            PullStep.InStep -> report
+            PullStep.Claim -> {
+                store.acceptServer(memo.id, memo.state)
+                report
+            }
+            is PullStep.Take ->
+                if (store.applyServer(memo.id, step.version, memo.state.withoutLeftoverTrashTag(local).toContent(), memo.state, memo.updatedAt, clock())) {
+                    step.position?.let { store.move(mapOf(memo.id to it)) }
+                    report.copy(received = report.received + 1)
+                } else {
+                    // Edited while this sync ran: treat as both sides changed on the next sync.
+                    report
+                }
+            is PullStep.Keep -> {
+                step.position?.let { store.move(mapOf(memo.id to it)) }
+                store.acceptServer(memo.id, memo.state)
+                report
+            }
+            PullStep.Conflict -> {
+                keepServerCopy(memo.state.withoutLeftoverTrashTag(local))
+                store.acceptServer(memo.id, memo.state)
+                report.copy(conflicts = report.conflicts + 1)
+            }
+        }
+        if (store.stored(memo.id)?.deleted == false) {
+            store.attachments.sync(memo.id, memo.attachments.filter { StoredAttachment.isKept(it.type) })
+        }
+        return taken
+    }
+
+    /** The memo of [local] is gone from the server: an edited note is created there again, any other goes here too. */
+    private fun forgetGone(local: StoredNote, report: SyncReport): SyncReport =
+        if (local.hasLocalEdits && !local.deleted) {
+            store.forgetServer(local.note.id)
+            report
+        } else {
+            store.purge(local.note.id)
+            if (local.deleted) report else report.copy(deletedHere = report.deletedHere + 1)
+        }
 
     private fun keepServerCopy(memo: MemoState) {
         val content = memo.toContent()
@@ -112,10 +146,10 @@ class SyncEngine(
         store.save(copy.copy(pinned = memo.pinned, archived = memo.archived), clock())
     }
 
-    private suspend fun push(pulled: SyncReport): SyncReport {
+    private suspend fun push(pulled: SyncReport, notes: List<StoredNote>): SyncReport {
         var report = pulled
         var refusal: SyncFailure? = null
-        for (local in store.pending() + store.syncedWithTrashTagInUse().filter { it.ownsTrashTag }) {
+        for (local in notes) {
             when {
                 local.deleted -> {
                     pushDelete(local)?.let { return report.copy(failure = it) }
@@ -139,13 +173,13 @@ class SyncEngine(
         return report.copy(failure = refusal)
     }
 
-    /** The failure that stopped the uploads, or else the first refusal. */
-    private suspend fun pushAttachments(): SyncFailure? {
-        var refusal: SyncFailure? = null
+    /** Its failure is the one that stopped the uploads, or else the first refusal, of [pushed] or here. */
+    private suspend fun pushAttachments(pushed: SyncReport): SyncReport {
+        var report = pushed
         for (id in store.attachments.toDelete()) {
             when (val result = api.detach(id)) {
                 is ApiResult.Ok, ApiResult.NotFound -> store.attachments.purge(id)
-                is ApiResult.Failed -> return result.failure
+                is ApiResult.Failed -> return report.copy(failure = result.failure)
             }
         }
         for (attachment in store.attachments.toUpload()) {
@@ -160,10 +194,14 @@ class SyncEngine(
                 // The memo went meanwhile; the next pull forgets it and sends both again.
                 ApiResult.NotFound -> Unit
                 is ApiResult.Failed ->
-                    if (result.failure.isRefusal) refusal = refusal ?: result.failure else return result.failure
+                    if (result.failure.isRefusal) {
+                        report = report.copy(refused = report.refused + 1, failure = report.failure ?: result.failure)
+                    } else {
+                        return report.copy(failure = result.failure)
+                    }
             }
         }
-        return refusal
+        return report
     }
 
     private suspend fun downloadAttachments(): SyncFailure? {

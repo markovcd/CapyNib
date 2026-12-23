@@ -120,6 +120,25 @@ class MemosServerTest {
     }
 
     @Test
+    fun An_edit_sent_alone_keeps_what_was_typed_in_memos_since() = runTest {
+        val live = LiveMemos.connect()
+        val api = live.api()
+        val phone = stores.open("phone-")
+        val note = phone.create(++now, "", "v1", NoteColor.Default)
+        val engine = SyncEngine(phone, api, live.server) { now }
+        engine.sync()
+        val memo = (api.find(note.id) as ApiResult.Ok).value
+        api.update(note.id, memo.state.copy(content = "typed in memos"))
+        phone.save(phone.get(note.id)!!.copy(body = "typed here"), ++now)
+
+        val report = engine.syncEdits()
+
+        assertEquals(listOf(null, 1), listOf(report.failure, report.conflicts))
+        assertEquals(setOf("typed here", "typed in memos"), (api.listAll() as ApiResult.Ok).value.map { it.state.content }.toSet())
+        assertEquals(ApiResult.NotFound, api.find("no-such-memo"))
+    }
+
+    @Test
     fun A_note_moved_on_one_device_is_in_the_same_place_on_another_through_memos() = runTest {
         val live = LiveMemos.connect()
         val phone = stores.open("phone-")
