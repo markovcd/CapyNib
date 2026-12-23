@@ -9,7 +9,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Notifies about the reminders that are due when the reminder alarm goes off, and after the phone starts, the app is
- * updated or the clock or time zone changes, which clear or shift alarms; each time it sets the alarm for the next.
+ * updated or the clock or time zone changes, which clear or shift alarms, and once the user allows exact alarms; each
+ * time it sets the alarm for the next.
  */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

@@ -9,7 +9,7 @@ import io.github.markovcd.capynib.core.note.Reminder
 
 /**
  * Keeps one alarm set for the soonest reminder. When it goes off, [ReminderReceiver] notifies about every
- * reminder due and sets the alarm for the next. Exact where the phone allows it, otherwise as close as Android will.
+ * reminder due and sets the alarm for the next. Exact where the user allows it, otherwise as close as Android will.
  */
 class ReminderAlarms(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)

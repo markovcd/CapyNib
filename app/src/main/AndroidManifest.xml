@@ -5,13 +5,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Recordings: asked for the first time the record button is tapped. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Reminders: notifications are asked for the first time a reminder is set; the alarm is exact
-         (USE_EXACT_ALARM from Android 13, SCHEDULE_EXACT_ALARM before it) and set again after a restart. -->
+    <!-- Reminders: notifications are asked for the first time a reminder is set; the alarm is
+         exact where the user allows it in the phone's settings, and set again after a restart. Google Play
+         keeps USE_EXACT_ALARM for alarm clocks and calendars (ADR 0012). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature
@@ -61,6 +59,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

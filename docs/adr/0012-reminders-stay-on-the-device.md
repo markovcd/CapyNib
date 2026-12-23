@@ -15,13 +15,14 @@ reach every device, each of which would then notify about it.
 - The phone keeps one alarm, for the soonest reminder (`ReminderAlarms`). When it goes off, every
   reminder that is due shows a notification and is taken off, and the alarm moves to the next. The
   alarm is set again after a restart, an update, or a change of clock or time zone.
-- The alarm is exact: `USE_EXACT_ALARM` from Android 13, `SCHEDULE_EXACT_ALARM` before it. Notifications
-  are asked for the first time a reminder is set; without them a due reminder is taken off silently.
+- The alarm is exact only while the user allows it (`SCHEDULE_EXACT_ALARM`, "Alarms & reminders" in the
+  phone's settings); otherwise Android may ring it some minutes late. `USE_EXACT_ALARM` needs no
+  permission from the user, but Google Play keeps it for alarm clocks and calendars. Notifications are asked for the first time a reminder is set; without them a due reminder is taken off silently.
 - The bell in the open note offers later today (until an hour before 18:00), tomorrow at 08:00 and next
   Monday at 08:00 (`ReminderTimes`), or a date and time picked by hand.
 
 ## Consequences
 
 - A reminder is lost with the device or a reinstall, and other devices and the memos web app never see it.
-- Google Play allows `USE_EXACT_ALARM` only for apps whose core function needs it; a Play listing may
-  have to argue that, or fall back to `SCHEDULE_EXACT_ALARM` with the user's grant.
+- From Android 14 a new install starts without exact alarms, so reminders can come some minutes late
+  until the user allows them.
