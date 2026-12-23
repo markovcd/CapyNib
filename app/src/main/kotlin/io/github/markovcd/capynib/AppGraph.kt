@@ -139,9 +139,12 @@ class AppGraph(
         return note.id
     }
 
-    /** Deletes for good the notes that have been in the trash as long as the user chose; asks for a sync when any were. */
+    /**
+     * Deletes for good the notes that have been in the trash as long as the user chose. With a server that is left to
+     * a sync, which first hears whether another device restored them.
+     */
     fun emptyTrash() {
-        if (store.emptyTrash(clock(), trash.days.value) > 0) scheduler.requestSync()
+        if (engine() == null) store.emptyTrash(clock(), trash.days.value) else scheduler.requestSync()
     }
 
     private fun engine(): SyncEngine? {

@@ -249,6 +249,7 @@ class NoteEditorTest {
             io.github.markovcd.capynib.core.note.MemoContent("", "from server", NoteColor.Default),
             io.github.markovcd.capynib.core.memos.MemoState("from server", pinned = false, archived = false, position = 0),
             updatedAt = 5,
+            now = 5,
         )
         runCurrent()
 

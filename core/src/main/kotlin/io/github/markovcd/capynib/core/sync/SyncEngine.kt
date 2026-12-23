@@ -14,9 +14,10 @@ import io.github.markovcd.capynib.core.store.Trash
 /**
  * Two-way sync between the [store] and a memos server.
  *
- * Notes that have been in the trash for [trashDays] are deleted first. Then pull: a memo that
+ * Pull comes first: a memo that
  * changed on the server replaces a note with no local edits; when both sides changed, the local edit
- * wins and the server's version is kept as a new note, so nothing is lost ([PullStep]). Then push every note with
+ * wins and the server's version is kept as a new note, so nothing is lost ([PullStep]). Then notes that
+ * have been in the trash for [trashDays] are deleted. Then push every note with
  * local edits. A note the server refuses, such as one longer than it accepts, stays pending and the rest are
  * still pushed; the sync reports the first refusal. Notes are created on the server under their own id, so a create that is retried after
  * a lost reply updates instead of duplicating. Notes last synced with another [server] or user are
@@ -34,7 +35,6 @@ class SyncEngine(
     private val clock: () -> Long,
 ) {
     suspend fun sync(): SyncReport {
-        store.emptyTrash(clock(), trashDays)
         when (val user = api.currentUser()) {
             is ApiResult.Ok -> store.syncWith("${user.value}@$server")
             is ApiResult.Failed -> return SyncReport(failure = user.failure)
@@ -44,6 +44,8 @@ class SyncEngine(
             is ApiResult.Failed -> return SyncReport(failure = listed.failure)
         }
         val pulled = pull(serverMemos)
+        // After the pull, which takes a note restored elsewhere out of the trash.
+        store.emptyTrash(clock(), trashDays)
         val pushed = push(pulled)
         if (pushed.failure?.isRefusal == false) return pushed
         val uploaded = pushAttachments()
@@ -58,7 +60,7 @@ class SyncEngine(
         for (memo in serverMemos) {
             report = when (val step = PullStep.of(store.stored(memo.id), memo.state)) {
                 PullStep.Insert -> {
-                    store.insertFromServer(memo.id, MemoCodec.decode(memo.state.content), memo.state, memo.createdAt, memo.updatedAt)
+                    store.insertFromServer(memo.id, MemoCodec.decode(memo.state.content), memo.state, memo.createdAt, memo.updatedAt, clock())
                     report.copy(received = report.received + 1)
                 }
                 PullStep.InStep -> report
@@ -67,7 +69,7 @@ class SyncEngine(
                     report
                 }
                 is PullStep.Take ->
-                    if (store.applyServer(memo.id, step.version, MemoCodec.decode(memo.state.content), memo.state, memo.updatedAt)) {
+                    if (store.applyServer(memo.id, step.version, MemoCodec.decode(memo.state.content), memo.state, memo.updatedAt, clock())) {
                         step.position?.let { store.move(mapOf(memo.id to it)) }
                         report.copy(received = report.received + 1)
                     } else {

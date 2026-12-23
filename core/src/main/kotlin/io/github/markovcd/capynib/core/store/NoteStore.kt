@@ -131,13 +131,16 @@ class NoteStore(
         queries.markPushed(pushedVersion, state.content, state.pinned, state.archived, state.position, id)
     }
 
-    /** Replaces the note with the server's copy, unless it was edited after [expectedVersion]; returns whether it did. */
-    fun applyServer(id: String, expectedVersion: Long, content: MemoContent, state: MemoState, updatedAt: Long): Boolean {
+    /**
+     * Replaces the note with the server's copy, unless it was edited after [expectedVersion]; returns whether it did.
+     * One tagged `#trash` goes to the trash as of [now].
+     */
+    fun applyServer(id: String, expectedVersion: Long, content: MemoContent, state: MemoState, updatedAt: Long, now: Long): Boolean {
         val stored = stored(id)
         val trashedAt = when {
             // A memo taken out of the archive elsewhere takes the note out of the trash.
             !state.archived -> null
-            content.trashed -> stored?.note?.trashedAt ?: updatedAt
+            content.trashed -> stored?.note?.trashedAt ?: now
             // Untagged elsewhere: restored to the archive. Never tagged: trashed here before the tag was written.
             stored?.synced?.let { MemoCodec.decode(it.content).trashed } == true -> null
             else -> stored?.note?.trashedAt
@@ -157,8 +160,11 @@ class NoteStore(
         ).value == 1L
     }
 
-    /** A memo tagged `#trash` and archived arrives in the trash, as trashed when the memo last changed. */
-    fun insertFromServer(id: String, content: MemoContent, state: MemoState, createdAt: Long, updatedAt: Long) {
+    /**
+     * A memo tagged `#trash` and archived arrives in the trash as of [now], not of its last change: the tag may be
+     * the user's own on an old memo, and the note has all its days here before it is deleted for good.
+     */
+    fun insertFromServer(id: String, content: MemoContent, state: MemoState, createdAt: Long, updatedAt: Long, now: Long) {
         val trashed = content.trashed && state.archived
         queries.insertFromServer(
             id = id,
@@ -167,7 +173,7 @@ class NoteStore(
             color = content.color.key,
             pinned = state.pinned,
             archived = state.archived && !trashed,
-            trashed_at = if (trashed) updatedAt else null,
+            trashed_at = if (trashed) now else null,
             synced_archived = state.archived,
             created_at = createdAt,
             updated_at = updatedAt,

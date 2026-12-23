@@ -289,6 +289,43 @@ class SyncEngineTest {
     }
 
     @Test
+    fun A_memo_tagged_long_ago_has_its_days_in_the_trash_from_when_this_device_first_sees_the_tag() = runTest {
+        server.put("arrives", "never seen here\n\n#trash", archived = true)
+        server.put("changes", "archived here", archived = true)
+        now += 30.days.inWholeMilliseconds
+        SyncEngine(store, server, FakeMemosServer.ADDRESS) { now }.sync()
+        server.put("changes", "archived here\n\n#trash", archived = true)
+
+        engine.sync()
+        now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds - 1
+        engine.sync()
+        assertEquals(setOf("arrives", "changes"), server.memos.keys)
+        assertTrue(listOf("arrives", "changes").all { store.get(it)!!.inTrash })
+
+        now += 1
+        engine.sync()
+        assertEquals(emptySet<String>(), server.memos.keys)
+    }
+
+    @Test
+    fun A_note_restored_elsewhere_is_kept_by_a_device_that_syncs_only_after_its_days_in_the_trash() = runTest {
+        val tabletStore = stores.open("t")
+        val tablet = SyncEngine(tabletStore, server, FakeMemosServer.ADDRESS) { now }
+        val note = note(body = "wanted after all")
+        store.trash(note.id, ++now)
+        engine.sync()
+        tablet.sync()
+        tabletStore.restore(note.id, ++now)
+        tablet.sync()
+
+        now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds
+        engine.sync()
+
+        assertEquals(setOf(note.id), server.memos.keys)
+        assertEquals(false, store.get(note.id)?.inTrash)
+    }
+
+    @Test
     fun A_note_trashed_before_memos_were_tagged_stays_in_the_trash_when_its_memo_changes() = runTest {
         val note = note(body = "v1")
         engine.sync()
