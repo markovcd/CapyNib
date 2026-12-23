@@ -109,9 +109,17 @@ class NoteStore(
         queries.restore(now, id)
     }
 
+    fun restoreAll(ids: Collection<String>, now: Long) {
+        queries.transaction { ids.forEach { queries.restore(now, it) } }
+    }
+
     /** Deletes the note for good; it stays as a tombstone until sync has deleted its memo. */
     fun deleteForever(id: String, now: Long) {
         queries.markDeleted(now, id)
+    }
+
+    fun deleteAllForever(ids: Collection<String>, now: Long) {
+        queries.transaction { ids.forEach { queries.markDeleted(now, it) } }
     }
 
     /** Deletes for good every note that has been in the trash for [days]; returns how many. */

@@ -15,7 +15,7 @@ data class BoardChange(val kind: Kind, val ids: Set<String>) {
             Kind.Archive -> store.saveAll(ids, now) { it.copy(archived = true) }
             Kind.Unarchive -> store.saveAll(ids, now) { it.copy(archived = false) }
             Kind.Trash -> store.trashAll(ids, now)
-            Kind.Restore -> ids.forEach { store.restore(it, now) }
+            Kind.Restore -> store.restoreAll(ids, now)
         }
     }
 
@@ -23,7 +23,7 @@ data class BoardChange(val kind: Kind, val ids: Set<String>) {
         when (kind) {
             Kind.Archive -> store.saveAll(ids, now) { it.copy(archived = false) }
             Kind.Unarchive -> store.saveAll(ids, now) { it.copy(archived = true) }
-            Kind.Trash -> ids.forEach { store.restore(it, now) }
+            Kind.Trash -> store.restoreAll(ids, now)
             Kind.Restore -> store.trashAll(ids, now)
         }
     }

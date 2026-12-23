@@ -151,7 +151,7 @@ class BoardViewModel(private val graph: AppGraph) : ViewModel() {
         val ids = deleting.value
         deleting.value = emptySet()
         picked.value = Selection(picked.value.ids - ids)
-        write { ids.forEach { graph.store.deleteForever(it, graph.clock()) } }
+        write { graph.store.deleteAllForever(ids, graph.clock()) }
     }
 
     fun cancelDeleteForever() {
