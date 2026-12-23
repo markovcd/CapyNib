@@ -143,6 +143,27 @@ class MemosServerTest {
     }
 
     @Test
+    fun An_edit_sent_alone_keeps_the_notes_recording_on_every_device() = runTest {
+        val live = LiveMemos.connect()
+        val phone = stores.open("phone-")
+        val tablet = stores.open("tablet-")
+        val note = phone.create(++now, "Voice", "v1")
+        val recording = phone.attachments.newRecording(note.id, durationMillis = 1_000, now = ++now)
+        phone.attachments.addRecording(recording, folder.newFile().apply { writeBytes(byteArrayOf(0, 1, 2, -1)) })
+        assertEquals(null, SyncEngine(phone, live.api(), live.server) { now }.sync().failure)
+        assertEquals(null, SyncEngine(tablet, live.api(), live.server) { now }.sync().failure)
+
+        for ((device, typed) in listOf(phone to "typed on the phone", tablet to "typed on the tablet")) {
+            device.save(device.get(note.id)!!.copy(body = typed), ++now)
+
+            assertEquals(null, SyncEngine(device, live.api(), live.server) { now }.syncEdits().failure)
+
+            assertEquals(listOf(recording.id), device.get(note.id)!!.recordings.map { it.id })
+            assertEquals(listOf<Byte>(0, 1, 2, -1), device.attachments.read(recording.id)!!.toList())
+        }
+    }
+
+    @Test
     fun An_edit_sent_alone_keeps_what_was_typed_in_memos_since() = runTest {
         val live = LiveMemos.connect()
         val api = live.api()
