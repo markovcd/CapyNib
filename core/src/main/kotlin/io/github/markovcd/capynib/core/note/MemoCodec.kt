@@ -10,21 +10,21 @@ package io.github.markovcd.capynib.core.note
  *
  * #color/sand
  *
- * #trash
+ * #capynib/trash
  * ```
  *
  * The title is the memo's first-line H1 (memos shows it as the title too), the color is a
- * trailing tag and a note in the trash ends with the `#trash` tag, so all three survive editing in the memos web UI. A body line that would be misread as
+ * trailing tag and a note in the trash ends with the `#capynib/trash` tag, so all three survive editing in the memos web UI. A body line that would be misread as
  * either (or that starts with a backslash) is written with a leading backslash, which keeps
  * `decode(encode(x)) == x` for every note.
  *
- * Only an archived memo can be in the trash, so at the end of any other `#trash` is the user's own text, read and
+ * Only an archived memo can be in the trash, so at the end of any other `#capynib/trash` is the user's own text, read and
  * written as it stands.
  */
 object MemoCodec {
     private const val TITLE_PREFIX = "# "
     private const val COLOR_PREFIX = "#color/"
-    private const val TRASH = "#trash"
+    private const val TRASH = "#capynib/trash"
     private const val ESCAPE = '\\'
 
     fun encode(content: MemoContent, archived: Boolean): String {

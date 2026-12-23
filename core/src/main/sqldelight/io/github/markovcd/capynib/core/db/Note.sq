@@ -43,7 +43,7 @@ SELECT * FROM note WHERE on_server = 1;
 
 syncedWithTrashTagInUse:
 SELECT * FROM note
-WHERE on_server = 1 AND deleted = 0 AND version = synced_version AND synced_archived = 0 AND synced_content LIKE '%#trash';
+WHERE on_server = 1 AND deleted = 0 AND version = synced_version AND synced_archived = 0 AND synced_content LIKE '%#capynib/trash';
 
 nextPosition:
 SELECT COALESCE(MAX(position) + 1, 0) FROM note;

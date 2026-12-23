@@ -20,7 +20,7 @@ class PositionLineTest {
     @Test
     fun Every_state_reads_back_as_it_was_written() {
         val line = "<!-- capynib position 7 -->"
-        val contents = listOf("", "milk", "\n\n", "milk\n\n#color/sand\n\n#trash", line, "milk\n\n$line", "$line\n\n$line", "$line tail", "<!-- mine -->")
+        val contents = listOf("", "milk", "\n\n", "milk\n\n#color/sand\n\n#capynib/trash", line, "milk\n\n$line", "$line\n\n$line", "$line tail", "<!-- mine -->")
         val states = contents.flatMap { content -> listOf(100L, 250L, -5L, 253_402_300_800L).map { MemoState(content, false, false, it, created = 100) } }
 
         assertEquals(states, states.map { read(PositionLine.write(it)) })

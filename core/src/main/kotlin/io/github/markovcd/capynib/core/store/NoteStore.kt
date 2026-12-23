@@ -133,7 +133,7 @@ class NoteStore(
 
     fun pending(): List<StoredNote> = queries.pending().executeAsList().map { it.toStored(attachmentsOf(it.id)) }
 
-    /** Notes with nothing to send whose memo is out of the archive and ends with `#trash`. */
+    /** Notes with nothing to send whose memo is out of the archive and ends with `#capynib/trash`. */
     fun syncedWithTrashTagInUse(): List<StoredNote> =
         queries.syncedWithTrashTagInUse().executeAsList().map { it.toStored(attachmentsOf(it.id)) }
 
@@ -145,7 +145,7 @@ class NoteStore(
 
     /**
      * Replaces the note with the server's copy, unless it was edited after [expectedVersion]; returns whether it did.
-     * One tagged `#trash` goes to the trash as of [now].
+     * One tagged `#capynib/trash` goes to the trash as of [now].
      */
     fun applyServer(id: String, expectedVersion: Long, content: MemoContent, state: MemoState, updatedAt: Long, now: Long): Boolean {
         val stored = stored(id)
@@ -174,8 +174,8 @@ class NoteStore(
     }
 
     /**
-     * A memo tagged `#trash` and archived arrives in the trash as of [now], not of its last change: the tag may be
-     * the user's own on an old memo, and the note has all its days here before it is deleted for good.
+     * A memo tagged `#capynib/trash` and archived arrives in the trash as of [now], not of its last change, so
+     * the note has all its days here before it is deleted for good.
      */
     fun insertFromServer(id: String, content: MemoContent, state: MemoState, updatedAt: Long, now: Long) {
         queries.insertFromServer(

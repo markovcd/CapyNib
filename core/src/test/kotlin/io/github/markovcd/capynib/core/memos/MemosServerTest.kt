@@ -81,7 +81,7 @@ class MemosServerTest {
 
         val memos = (api.listAll() as ApiResult.Ok).value
         assertEquals(
-            setOf(MemoState("second draft", pinned = false, archived = true, kept.position, kept.createdAt / 1000), MemoState("trash me\n\n#trash", pinned = false, archived = true, trashed.position, trashed.createdAt / 1000)),
+            setOf(MemoState("second draft", pinned = false, archived = true, kept.position, kept.createdAt / 1000), MemoState("trash me\n\n#capynib/trash", pinned = false, archived = true, trashed.position, trashed.createdAt / 1000)),
             memos.map { it.state }.toSet(),
         )
     }

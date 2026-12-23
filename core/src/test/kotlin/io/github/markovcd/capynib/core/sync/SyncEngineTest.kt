@@ -219,7 +219,7 @@ class SyncEngineTest {
 
         store.trash(note.id, ++now)
         engine.sync()
-        assertEquals(MemoState("bye\n\n#trash", false, true, note.position, note.createdAt / 1000), server.memos.getValue(note.id).state)
+        assertEquals(MemoState("bye\n\n#capynib/trash", false, true, note.position, note.createdAt / 1000), server.memos.getValue(note.id).state)
 
         now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds
         val report = engine.sync()
@@ -279,7 +279,7 @@ class SyncEngineTest {
         store.trash(note.id, ++now)
         engine.sync()
 
-        server.put(note.id, "v2 from web\n\n#trash", archived = true)
+        server.put(note.id, "v2 from web\n\n#capynib/trash", archived = true)
         engine.sync()
 
         val stored = store.get(note.id)!!
@@ -294,7 +294,7 @@ class SyncEngineTest {
         store.trash(note.id, ++now)
         engine.sync()
 
-        server.put(note.id, "# Old\n\nwanted, and edited\n\n#color/sand\n\n#trash")
+        server.put(note.id, "# Old\n\nwanted, and edited\n\n#color/sand\n\n#capynib/trash")
         engine.sync()
 
         val back = store.get(note.id)!!
@@ -308,12 +308,12 @@ class SyncEngineTest {
         val note = note(body = "wanted")
         store.trash(note.id, ++now)
         engine.sync()
-        server.put(note.id, "wanted\n\n#trash")
+        server.put(note.id, "wanted\n\n#capynib/trash")
         server.contentLimit = 0
         engine.sync()
 
         server.contentLimit = Int.MAX_VALUE
-        server.put(note.id, "edited meanwhile\n\n#trash")
+        server.put(note.id, "edited meanwhile\n\n#capynib/trash")
         engine.sync()
 
         assertEquals("edited meanwhile", server.memos.getValue(note.id).state.content)
@@ -327,7 +327,7 @@ class SyncEngineTest {
         engine.sync()
 
         store.restore(note.id, ++now)
-        server.put(note.id, "wanted\n\n#trash")
+        server.put(note.id, "wanted\n\n#capynib/trash")
         engine.sync()
 
         assertEquals(listOf("wanted"), store.visible().map { it.body })
@@ -336,20 +336,20 @@ class SyncEngineTest {
 
     @Test
     fun A_trash_tag_the_user_wrote_on_a_note_in_use_is_text_and_survives_edits_on_both_sides() = runTest {
-        server.put("mine", "take out the\n#trash")
+        server.put("mine", "take out the\n#capynib/trash")
         engine.sync()
-        assertEquals("take out the\n#trash", store.get("mine")!!.body)
-        assertEquals("take out the\n#trash", server.memos.getValue("mine").state.content)
+        assertEquals("take out the\n#capynib/trash", store.get("mine")!!.body)
+        assertEquals("take out the\n#capynib/trash", server.memos.getValue("mine").state.content)
 
-        store.save(store.get("mine")!!.copy(body = "today: take out the\n#trash"), ++now)
+        store.save(store.get("mine")!!.copy(body = "today: take out the\n#capynib/trash"), ++now)
         engine.sync()
-        assertEquals("today: take out the\n#trash", server.memos.getValue("mine").state.content)
+        assertEquals("today: take out the\n#capynib/trash", server.memos.getValue("mine").state.content)
 
-        server.put("mine", "tomorrow: take out the\n#trash")
+        server.put("mine", "tomorrow: take out the\n#capynib/trash")
         engine.sync()
         engine.sync()
-        assertEquals("tomorrow: take out the\n#trash", store.get("mine")!!.body)
-        assertEquals("tomorrow: take out the\n#trash", server.memos.getValue("mine").state.content)
+        assertEquals("tomorrow: take out the\n#capynib/trash", store.get("mine")!!.body)
+        assertEquals("tomorrow: take out the\n#capynib/trash", server.memos.getValue("mine").state.content)
     }
 
     @Test
@@ -392,12 +392,42 @@ class SyncEngineTest {
     }
 
     @Test
+    fun An_archived_memo_ending_in_a_trash_tag_of_the_users_own_stays_in_the_archive() = runTest {
+        server.put("mine", "old receipts\n#trash", archived = true)
+
+        engine.sync()
+        now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds
+        engine.sync()
+
+        val note = store.get("mine")!!
+        assertEquals(listOf("old receipts\n#trash", true, false), listOf(note.body, note.archived, note.inTrash))
+        assertEquals("old receipts\n#trash", server.memos.getValue("mine").state.content)
+    }
+
+    @Test
+    fun A_note_in_the_trash_whose_memo_ends_in_a_bare_trash_tag_stays_there_until_its_days_are_up() = runTest {
+        val note = note(body = "bye")
+        engine.sync()
+        store.trash(note.id, ++now)
+        server.put(note.id, "bye\n\n#trash", archived = true)
+        store.markPushed(note.id, store.stored(note.id)!!.version, server.memos.getValue(note.id).state)
+
+        engine.sync()
+        assertEquals(listOf("bye", true), store.get(note.id)!!.let { listOf(it.body, it.inTrash) })
+        assertEquals("bye\n\n#trash", server.memos.getValue(note.id).state.content)
+
+        now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds
+        engine.sync()
+        assertEquals(emptySet<String>(), server.memos.keys)
+    }
+
+    @Test
     fun A_memo_tagged_long_ago_has_its_days_in_the_trash_from_when_this_device_first_sees_the_tag() = runTest {
-        server.put("arrives", "never seen here\n\n#trash", archived = true)
+        server.put("arrives", "never seen here\n\n#capynib/trash", archived = true)
         server.put("changes", "archived here", archived = true)
         now += 30.days.inWholeMilliseconds
         SyncEngine(store, server, FakeMemosServer.ADDRESS) { now }.sync()
-        server.put("changes", "archived here\n\n#trash", archived = true)
+        server.put("changes", "archived here\n\n#capynib/trash", archived = true)
 
         engine.sync()
         now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds - 1

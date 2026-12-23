@@ -18,7 +18,7 @@ import io.github.markovcd.capynib.core.store.Trash
  * changed on the server replaces a note with no local edits; when both sides changed, the local edit
  * wins and the server's version is kept as a new note, so nothing is lost ([PullStep]). Then notes that
  * have been in the trash for [trashDays] are deleted. Then push every note with
- * local edits, or whose memo a restore in the memos web app left tagged `#trash`. A note the server refuses, such as one longer than it accepts, stays pending and the rest are
+ * local edits, or whose memo a restore in the memos web app left tagged `#capynib/trash`. A note the server refuses, such as one longer than it accepts, stays pending and the rest are
  * still pushed; the sync reports the first refusal. Notes are created on the server under their own id, so a create that is retried after
  * a lost reply updates instead of duplicating. Notes last synced with another [server] or user are
  * sent to this one as new.

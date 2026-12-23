@@ -43,16 +43,24 @@ class MemoCodecTest {
 
     @Test
     fun A_note_in_the_trash_ends_with_the_trash_tag() {
-        assertEquals("# T\n\nbody\n\n#color/sand\n\n#trash", MemoCodec.encode(MemoContent("T", "body", NoteColor.Sand, trashed = true), archived = true))
+        assertEquals("# T\n\nbody\n\n#color/sand\n\n#capynib/trash", MemoCodec.encode(MemoContent("T", "body", NoteColor.Sand, trashed = true), archived = true))
     }
 
     @Test
     fun A_trash_tag_is_text_on_a_memo_that_is_not_archived() {
-        val note = MemoContent("", "take out the\n#trash", NoteColor.Default)
+        val note = MemoContent("", "take out the\n#capynib/trash", NoteColor.Default)
 
-        assertEquals(note, MemoCodec.decode("take out the\n#trash", archived = false))
-        assertEquals("take out the\n#trash", MemoCodec.encode(note, archived = false))
-        assertEquals("take out the\n\\#trash", MemoCodec.encode(note, archived = true))
+        assertEquals(note, MemoCodec.decode("take out the\n#capynib/trash", archived = false))
+        assertEquals("take out the\n#capynib/trash", MemoCodec.encode(note, archived = false))
+        assertEquals("take out the\n\\#capynib/trash", MemoCodec.encode(note, archived = true))
+    }
+
+    @Test
+    fun A_trash_tag_of_the_users_own_is_text_on_an_archived_memo() {
+        val note = MemoContent("", "old receipts\n#trash", NoteColor.Default)
+
+        assertEquals(note, MemoCodec.decode("old receipts\n#trash", archived = true))
+        assertEquals("old receipts\n#trash", MemoCodec.encode(note, archived = true))
     }
 
     @Test
@@ -73,9 +81,9 @@ class MemoCodecTest {
             MemoContent("", "\nlead and trail\n", NoteColor.Blossom),
             MemoContent("T", "\n\nx", NoteColor.Default),
             MemoContent("# hash title", "body", NoteColor.Default),
-            MemoContent("", "#trash", NoteColor.Default),
-            MemoContent("", "#trash", NoteColor.Sand),
-            MemoContent("", "#trash", NoteColor.Default, trashed = true),
+            MemoContent("", "#capynib/trash", NoteColor.Default),
+            MemoContent("", "#capynib/trash", NoteColor.Sand),
+            MemoContent("", "#capynib/trash", NoteColor.Default, trashed = true),
             MemoContent("", "#color/sand", NoteColor.Default, trashed = true),
             MemoContent("T", "", NoteColor.Default, trashed = true),
             MemoContent("", "", NoteColor.Default, trashed = true),
@@ -88,7 +96,7 @@ class MemoCodecTest {
     @Test
     fun Random_notes_read_back_as_the_same_notes() {
         val random = Random(42)
-        val pieces = listOf("", " ", "#", "# ", "\\", "#color/", "#color/sand", "#color/default", "#trash", "- [ ] ", "- [x] ", "a", "\n")
+        val pieces = listOf("", " ", "#", "# ", "\\", "#color/", "#color/sand", "#color/default", "#capynib/trash", "#trash", "- [ ] ", "- [x] ", "a", "\n")
         fun text(maxPieces: Int) = (0 until random.nextInt(maxPieces)).joinToString("") { pieces.random(random) }
         val failures = (1..5000).flatMap {
             misread(MemoContent(
