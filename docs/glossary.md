@@ -22,7 +22,7 @@ the docs, ADRs, comments, test names and commit messages.
 | **tag** | A `#word` in a note's title or body, which memos makes a tag of too. `#a/b` is the tag `a/b`, inside the tag `a`. | `NoteTags` | label (Keep's word), hashtag, category |
 | **color** | The background a note is shown on, one of a fixed set. | `NoteColor` | theme, label |
 | **pinned** | Kept at the top of the board. | `pinned` | starred, favorite |
-| **position** | Where a note sits on the board; a higher one is nearer the top. Synced as the memo's create time. | `position` | rank, order index |
+| **position** | Where a note sits on the board; a higher one is nearer the top. The time the note was made until it is moved, then a hidden last line of its memo. | `position` | rank, order index |
 | **move** | Dragging a note to another place on the board. | `move` | reorder, sort |
 | **selection** | The notes picked by a long press, which the selection bar acts on together. | `Selection` | multi-select, checked (that is a checklist item) |
 | **archive** | Notes put away: off the board but kept and synced. | `archived` | trash (deleting is separate) |
@@ -33,7 +33,7 @@ the docs, ADRs, comments, test names and commit messages.
 | **quick capture** | Starting a note from outside the board: a home screen widget, a launcher shortcut, the Quick Settings tile, or text or photos shared from another app. The note opens ready to type, recording or with the camera up, as its **opening** says. | `Capture`, `CaptureIntents` | quick note, share sheet |
 | **opening** | How a note opens: to read, ready to type, recording a clip, or with the camera up to take a photo. Tapping a card opens to read; a new note opens ready to type. | `Opening` | mode (that is the board's cards or calendar), start flags |
 | **board** | The screen of all notes as cards. | `BoardContent`, `BoardScreen` | home, list, grid |
-| **calendar** | The board's other layout: a month of days, each marked with a dot per note dated on it (its memo's create time), and the picked day's notes as cards below. | `BoardMode.Calendar`, `CalendarMonth`, `NoteCalendar` | timeline, heatmap, view (that is not a shelf either) |
+| **calendar** | The board's other layout: a month of days, each marked with a dot per note made on it (its memo's create time), and the picked day's notes as cards below. | `BoardMode.Calendar`, `CalendarMonth`, `NoteCalendar` | timeline, heatmap, view (that is not a shelf either) |
 | **memos server** | The user's self-hosted [memos](https://usememos.com) instance. | `MemosApi`, `ServerAddress` | cloud, backend |
 | **account** | A user on a memos server; the notes sync with one account at a time. | `NoteStore.syncWith` | profile, login |
 | **server check** | Trying every call sync makes against a memos server, on a test memo of its own, and naming the ones that fail. | `ServerCheck`, `ServerReport`, `Capability` | compatibility check, version check, health check |

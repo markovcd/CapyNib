@@ -3,8 +3,8 @@
 -- so a row with version > synced_version has edits to push. synced_* hold the memo as last seen
 -- on the server, to tell a server-side edit from a local one. trashed_at is when the note went to
 -- the trash; its memo is archived on the server until the trash is emptied of it (ADR 0006).
--- position orders the board, highest first, and is the memo's create time in epoch seconds;
--- synced_position is the server's (ADR 0008).
+-- position orders the board, highest first, in epoch seconds (ADR 0013). synced_position and synced_created are the
+-- memo's position and create time in epoch seconds; created_at follows a create time changed on the server.
 CREATE TABLE note (
     id TEXT NOT NULL PRIMARY KEY,
     title TEXT NOT NULL,
@@ -23,7 +23,8 @@ CREATE TABLE note (
     synced_archived INTEGER AS kotlin.Boolean,
     trashed_at INTEGER,
     position INTEGER NOT NULL DEFAULT 0,
-    synced_position INTEGER
+    synced_position INTEGER,
+    synced_created INTEGER
 );
 
 CREATE INDEX note_created_at ON note(created_at);
@@ -52,8 +53,8 @@ INSERT INTO note(id, title, body, color, pinned, archived, created_at, updated_a
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0);
 
 insertFromServer:
-INSERT INTO note(id, title, body, color, pinned, archived, trashed_at, created_at, updated_at, position, version, synced_version, on_server, synced_content, synced_pinned, synced_archived, synced_position)
-VALUES (:id, :title, :body, :color, :pinned, :archived, :trashed_at, :created_at, :updated_at, :position, 1, 1, 1, :synced_content, :pinned, :synced_archived, :position);
+INSERT INTO note(id, title, body, color, pinned, archived, trashed_at, created_at, updated_at, position, version, synced_version, on_server, synced_content, synced_pinned, synced_archived, synced_position, synced_created)
+VALUES (:id, :title, :body, :color, :pinned, :archived, :trashed_at, :created * 1000, :updated_at, :position, 1, 1, 1, :synced_content, :pinned, :synced_archived, :position, :created);
 
 updateLocal:
 UPDATE note SET title = ?, body = ?, color = ?, pinned = ?, archived = ?, updated_at = ?, version = version + 1
@@ -76,7 +77,7 @@ UPDATE note SET deleted = 1, updated_at = ?, version = version + 1 WHERE id = ?;
 
 markPushed:
 UPDATE note SET synced_version = :pushed_version, on_server = 1, synced_content = :content, synced_pinned = :pinned, synced_archived = :archived,
-    synced_position = :position
+    synced_position = :position, synced_created = :created
 WHERE id = :id;
 
 -- A trashed note's memo is archived, so while the note stays in the trash its own archived flag is left alone.
@@ -86,20 +87,22 @@ UPDATE note SET title = :title, body = :body, color = :color, pinned = :pinned,
     trashed_at = :trashed_at,
     updated_at = :updated_at, position = :position,
     version = version + 1, synced_version = version + 1, synced_content = :synced_content, synced_pinned = :pinned, synced_archived = :archived,
-    synced_position = :position
+    synced_position = :position, synced_created = :created,
+    created_at = CASE WHEN :created = COALESCE(synced_created, :created) THEN created_at ELSE :created * 1000 END
 WHERE id = :id AND version = :expected_version;
 
 acceptServer:
 UPDATE note SET on_server = 1, synced_content = :synced_content, synced_pinned = :synced_pinned, synced_archived = :synced_archived,
-    synced_position = :synced_position
+    synced_position = :synced_position, synced_created = :synced_created,
+    created_at = CASE WHEN :synced_created = COALESCE(synced_created, :synced_created) THEN created_at ELSE :synced_created * 1000 END
 WHERE id = :id;
 
 forgetServer:
-UPDATE note SET on_server = 0, synced_content = NULL, synced_pinned = NULL, synced_archived = NULL, synced_position = NULL WHERE id = :id;
+UPDATE note SET on_server = 0, synced_content = NULL, synced_pinned = NULL, synced_archived = NULL, synced_position = NULL, synced_created = NULL WHERE id = :id;
 
 -- Every note as never sent, so the next push creates each one on the server.
 forgetAllServers:
-UPDATE note SET on_server = 0, synced_version = 0, synced_content = NULL, synced_pinned = NULL, synced_archived = NULL, synced_position = NULL;
+UPDATE note SET on_server = 0, synced_version = 0, synced_content = NULL, synced_pinned = NULL, synced_archived = NULL, synced_position = NULL, synced_created = NULL;
 
 purge:
 DELETE FROM note WHERE id = ?;

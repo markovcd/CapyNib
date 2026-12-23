@@ -38,7 +38,7 @@ class SyncEngineTest {
         val report = engine.sync()
 
         assertEquals(1, report.sent)
-        assertEquals(MemoState("# Shopping\n\n- [ ] milk\n\n#color/sand", false, false, note.position), server.memos.getValue(note.id).state)
+        assertEquals(MemoState("# Shopping\n\n- [ ] milk\n\n#color/sand", false, false, note.position, note.createdAt / 1000), server.memos.getValue(note.id).state)
         assertEquals(emptyList<String>(), store.pending().map { it.note.id })
     }
 
@@ -109,6 +109,44 @@ class SyncEngineTest {
     }
 
     @Test
+    fun A_note_keeps_the_time_it_was_made_when_it_is_moved_here_and_on_another_device() = runTest {
+        now = 1_700_000_000_000
+        val bottom = note(body = "bottom")
+        now += 1.days.inWholeMilliseconds
+        note(body = "top")
+        val made = bottom.createdAt / 1000
+        val tabletStore = stores.open("t")
+        val tablet = SyncEngine(tabletStore, server, FakeMemosServer.ADDRESS) { now }
+        engine.sync()
+        tablet.sync()
+
+        store.move(BoardContent.of(store.visible()).move(bottom.id, 0))
+        engine.sync()
+        tablet.sync()
+
+        assertEquals(made, server.memos.getValue(bottom.id).state.created)
+        assertEquals(listOf(made, made), listOf(store, tabletStore).map { it.get(bottom.id)!!.createdAt / 1000 })
+        assertEquals(listOf("bottom", "top"), tabletStore.visible().map { it.body })
+    }
+
+    @Test
+    fun A_create_time_changed_in_memos_is_the_notes_even_when_the_note_was_edited_here() = runTest {
+        val plain = note(body = "plain")
+        val edited = note(body = "edited")
+        val conflicting = note(body = "conflicting")
+        val notes = listOf(plain, edited, conflicting)
+        engine.sync()
+        notes.forEach { server.redate(it.id, 5_000) }
+        listOf(edited, conflicting).forEach { store.save(store.get(it.id)!!.copy(body = "typed here"), ++now) }
+        server.put(conflicting.id, "typed in memos")
+
+        engine.sync()
+
+        assertEquals(List(3) { 5_000_000L }, notes.map { store.get(it.id)!!.createdAt })
+        assertEquals(List(3) { 5_000L }, notes.map { server.memos.getValue(it.id).state.created })
+    }
+
+    @Test
     fun A_note_moved_on_the_server_moves_here() = runTest {
         val note = note(body = "sinks")
         note(body = "stays")
@@ -131,7 +169,7 @@ class SyncEngineTest {
         val report = engine.sync()
 
         assertEquals(0, report.conflicts)
-        assertEquals(MemoState("local edit", false, false, 50), server.memos.getValue(note.id).state)
+        assertEquals(MemoState("local edit", false, false, 50, note.createdAt / 1000), server.memos.getValue(note.id).state)
         assertEquals(listOf("local edit", "other"), store.visible().map { it.body })
     }
 
@@ -146,7 +184,7 @@ class SyncEngineTest {
         val report = engine.sync()
 
         assertEquals(0, report.conflicts)
-        assertEquals(MemoState("server edit", false, false, 50), server.memos.getValue(note.id).state)
+        assertEquals(MemoState("server edit", false, false, 50, note.createdAt / 1000), server.memos.getValue(note.id).state)
         assertEquals(listOf("server edit", "other"), store.visible().map { it.body })
     }
 
@@ -181,7 +219,7 @@ class SyncEngineTest {
 
         store.trash(note.id, ++now)
         engine.sync()
-        assertEquals(MemoState("bye\n\n#trash", false, true, note.position), server.memos.getValue(note.id).state)
+        assertEquals(MemoState("bye\n\n#trash", false, true, note.position, note.createdAt / 1000), server.memos.getValue(note.id).state)
 
         now += Trash.DEFAULT_DAYS.days.inWholeMilliseconds
         val report = engine.sync()
@@ -492,7 +530,7 @@ class SyncEngineTest {
         store.save(note.copy(pinned = true, archived = true), ++now)
         engine.sync()
 
-        assertEquals(MemoState("keep", true, true, note.position), server.memos.getValue(note.id).state)
+        assertEquals(MemoState("keep", true, true, note.position, note.createdAt / 1000), server.memos.getValue(note.id).state)
 
         server.put(note.id, "keep", pinned = false, archived = false)
         engine.sync()

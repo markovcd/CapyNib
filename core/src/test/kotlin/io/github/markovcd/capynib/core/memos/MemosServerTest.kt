@@ -81,7 +81,7 @@ class MemosServerTest {
 
         val memos = (api.listAll() as ApiResult.Ok).value
         assertEquals(
-            setOf(MemoState("second draft", pinned = false, archived = true, kept.position), MemoState("trash me\n\n#trash", pinned = false, archived = true, trashed.position)),
+            setOf(MemoState("second draft", pinned = false, archived = true, kept.position, kept.createdAt / 1000), MemoState("trash me\n\n#trash", pinned = false, archived = true, trashed.position, trashed.createdAt / 1000)),
             memos.map { it.state }.toSet(),
         )
     }
@@ -117,6 +117,29 @@ class MemosServerTest {
         val restored = (api.listAll() as ApiResult.Ok).value.single().state
         assertEquals(listOf("wanted\n\n#color/sand", false), listOf(restored.content, restored.archived))
         assertEquals(false, phone.get(note.id)!!.inTrash)
+    }
+
+    @Test
+    fun A_moved_note_keeps_its_date_and_its_place_reaches_another_device() = runTest {
+        val live = LiveMemos.connect()
+        val phone = stores.open("phone-")
+        val tablet = stores.open("tablet-")
+        val made = 1_760_000_000_000
+        val bottom = phone.create(made, "Bottom", "text", NoteColor.Sand)
+        phone.create(made + 86_400_000, "Top", "", NoteColor.Default)
+        phone.move(BoardContent.of(phone.visible()).move(bottom.id, 0))
+        phone.trash(phone.create(made + 90_000_000, "Bin", "", NoteColor.Default).id, now)
+        phone.move(mapOf(phone.visible().single { it.title == "Bin" }.id to 1_750_000_000))
+
+        val reports = listOf(phone, tablet).map { SyncEngine(it, live.api(), live.server) { now }.sync() }
+
+        assertEquals(listOf(null, null), reports.map { it.failure })
+        assertEquals(phone.visible().map { Triple(it.title, it.position, it.inTrash) }, tablet.visible().map { Triple(it.title, it.position, it.inTrash) })
+        assertEquals(phone.visible().map { it.createdAt }, tablet.visible().map { it.createdAt })
+        assertEquals(phone.visible().map { it.color to it.body }, tablet.visible().map { it.color to it.body })
+        val memo = live.admin("memos?pageSize=1000", Request.Builder().get())["memos"]!!.jsonArray.map { it.jsonObject }.single { "Bottom" in it["content"]!!.jsonPrimitive.content }
+        assertEquals("2025-10-09T08:53:20Z", memo["createTime"]!!.jsonPrimitive.content)
+        assertEquals(false, "capynib" in memo["snippet"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -192,10 +215,10 @@ class MemosServerTest {
         )
         val store = stores.open("tags-")
         val notes = listOf(
-            store.create(++now, "Lisbon #travel", "- [ ] socks #packing\n- [x] passport #packing/documents", NoteColor.Sand),
-            store.create(++now, "", "see https://example.com/page#section and `#code` but #real-tag."),
-            store.create(++now, "Shopping", "milk, #café, #C++ and #O'Brien's #测试", NoteColor.Mint),
-            store.create(++now, "", "[link #text](https://example.com#frag) #after\n\n```\n#fenced\n```"),
+            store.create(1_000L * ++now, "Lisbon #travel", "- [ ] socks #packing\n- [x] passport #packing/documents", NoteColor.Sand),
+            store.create(1_000L * ++now, "", "see https://example.com/page#section and `#code` but #real-tag."),
+            store.create(1_000L * ++now, "Shopping", "milk, #café, #C++ and #O'Brien's #测试", NoteColor.Mint),
+            store.create(1_000L * ++now, "", "[link #text](https://example.com#frag) #after\n\n```\n#fenced\n```"),
         )
         assertEquals(null, SyncEngine(store, live.api(), live.server) { now }.sync().failure)
 

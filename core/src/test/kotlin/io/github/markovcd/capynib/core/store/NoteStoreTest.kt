@@ -1,5 +1,6 @@
 package io.github.markovcd.capynib.core.store
 
+import io.github.markovcd.capynib.core.note.MemoContent
 import io.github.markovcd.capynib.core.note.Note
 import io.github.markovcd.capynib.core.note.NoteColor
 import io.github.markovcd.capynib.core.note.Photo
@@ -272,6 +273,37 @@ class NoteStoreTest {
 
         assertEquals("Kept", store.get("old")!!.title)
         assertEquals(listOf(Reminder("old", 9)), store.reminders.active())
+    }
+
+    @Test
+    fun A_note_moved_while_its_position_was_its_memos_create_time_still_knows_when_it_was_made() {
+        val path = folder.newFile("v7.db").absolutePath
+        DriverManager.getConnection("jdbc:sqlite:$path").use { db ->
+            db.createStatement().use { sql ->
+                sql.executeUpdate(V1_SCHEMA)
+                sql.executeUpdate("ALTER TABLE note ADD COLUMN trashed_at INTEGER")
+                sql.executeUpdate("ALTER TABLE note ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
+                sql.executeUpdate("ALTER TABLE note ADD COLUMN synced_position INTEGER")
+                sql.executeUpdate("CREATE TABLE account (id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL)")
+                sql.executeUpdate(V5_RECORDING_SCHEMA)
+                sql.executeUpdate("ALTER TABLE recording RENAME TO attachment")
+                sql.executeUpdate("CREATE INDEX attachment_note ON attachment(note_id)")
+                sql.executeUpdate("CREATE TABLE reminder (note_id TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL)")
+                sql.executeUpdate(
+                    "INSERT INTO note(id, title, body, color, pinned, archived, created_at, updated_at, version, synced_version, on_server, synced_content, synced_pinned, synced_archived, position, synced_position) " +
+                        "VALUES ('moved', 'Kept', '', 'sand', 0, 0, 5000, 6000, 1, 1, 1, '# Kept\n\n#color/sand', 0, 0, 90, 90)",
+                )
+                sql.executeUpdate("PRAGMA user_version = 7")
+            }
+        }
+        val store = TempStores.open(path, { "id" })
+        val memo = store.stored("moved")!!.synced!!
+        assertEquals(listOf(90L, 90L), listOf(memo.position, memo.created))
+        assertEquals(emptyList<String>(), store.pending().map { it.note.id })
+
+        store.applyServer("moved", expectedVersion = 1, MemoContent("Kept", "edited in memos", NoteColor.Sand), memo, updatedAt = 7_000, now = 8_000)
+
+        assertEquals(5_000L to 90L, store.get("moved")!!.let { it.createdAt to it.position })
     }
 
     @Test

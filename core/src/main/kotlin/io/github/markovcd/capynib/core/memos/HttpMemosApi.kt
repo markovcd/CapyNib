@@ -58,9 +58,9 @@ class HttpMemosApi(
     override suspend fun create(id: String, state: MemoState): ApiResult<ServerMemo> {
         val url = api("memos").newBuilder().addQueryParameter("memoId", id).build()
         val body = buildJsonObject {
-            put("content", state.content)
+            put("content", PositionLine.write(state))
             put("visibility", "PRIVATE")
-            put("createTime", Instant.ofEpochSecond(state.position).toString())
+            put("createTime", Instant.ofEpochSecond(state.created).toString())
         }
         val created = call<MemoDto>(Request.Builder().url(url).post(body.toString().toRequestBody(jsonType)))
         if (created !is ApiResult.Ok) return created.mapError()
@@ -73,10 +73,10 @@ class HttpMemosApi(
         val url = api("memos/$id").newBuilder().addQueryParameter("updateMask", "content,pinned,state,create_time").build()
         val body = buildJsonObject {
             put("name", "memos/$id")
-            put("content", state.content)
+            put("content", PositionLine.write(state))
             put("pinned", state.pinned)
             put("state", if (state.archived) STATE_ARCHIVED else STATE_NORMAL)
-            put("createTime", Instant.ofEpochSecond(state.position).toString())
+            put("createTime", Instant.ofEpochSecond(state.created).toString())
         }
         return memoReply(id, Request.Builder().url(url).patch(body.toString().toRequestBody(jsonType)))
     }
@@ -164,7 +164,7 @@ class HttpMemosApi(
         val created = parseTime(createTime) ?: return unexpected("memo $name createTime '$createTime'")
         val updated = parseTime(updateTime) ?: return unexpected("memo $name updateTime '$updateTime'")
         val files = attachments.mapNotNull { it.toServerAttachment() }
-        return ApiResult.Ok(ServerMemo(id, MemoState(content, pinned, state == STATE_ARCHIVED, created / 1000), created, updated, files))
+        return ApiResult.Ok(ServerMemo(id, PositionLine.read(content, pinned, state == STATE_ARCHIVED, created / 1000), updated, files))
     }
 
     /** The attachment, or null for one whose name memos would not accept for a new attachment either. */

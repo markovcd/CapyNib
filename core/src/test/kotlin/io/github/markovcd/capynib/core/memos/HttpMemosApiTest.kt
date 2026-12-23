@@ -36,7 +36,7 @@ class HttpMemosApiTest {
         """{"name":"memos/$id","state":"$state","creator":"$creator","createTime":"2026-10-12T20:00:00Z",""" +
             """"updateTime":"2026-10-12T20:00:01Z","content":"$content","pinned":$pinned,"extra":{"ignored":true}}"""
 
-    /** The create time [memoJson] answers with, which is the memo's position. */
+    /** The create time [memoJson] answers with, which is the position of a note never moved. */
     private val created = java.time.Instant.parse("2026-10-12T20:00:00Z").epochSecond
 
     private val me = """{"user":{"name":"users/me","username":"me"}}"""
@@ -83,7 +83,7 @@ class HttpMemosApiTest {
     }
 
     @Test
-    fun A_note_is_created_under_its_own_id_as_a_private_memo_with_its_position_as_create_time() = runTest {
+    fun A_note_is_created_under_its_own_id_as_a_private_memo_made_when_it_was() = runTest {
         reply(200, memoJson("n1", content = "hi"))
 
         val memo = api.create("n1", MemoState("hi", pinned = false, archived = false, position = created))
@@ -209,5 +209,20 @@ class HttpMemosApiTest {
         assertNull(ServerAddress.parse(""))
         assertNull(ServerAddress.parse("ftp://x"))
         assertNull(ServerAddress.parse("not a url at all"))
+    }
+
+    @Test
+    fun A_moved_note_keeps_its_create_time_and_its_position_goes_in_the_content() = runTest {
+        val content = """c\n\n<!-- capynib position 42 -->"""
+        val moved = MemoState("c", pinned = false, archived = false, position = 42, created = created)
+        reply(200, memoJson("n1", content = content))
+
+        val memo = api.update("n1", moved)
+
+        assertEquals(moved, (memo as ApiResult.Ok).value.state)
+        assertEquals(
+            """{"name":"memos/n1","content":"$content","pinned":false,"state":"NORMAL","createTime":"2026-10-12T20:00:00Z"}""",
+            heard().body!!.utf8(),
+        )
     }
 }

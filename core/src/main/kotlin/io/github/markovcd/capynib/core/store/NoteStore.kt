@@ -140,7 +140,7 @@ class NoteStore(
     fun onServer(): List<StoredNote> = queries.onServer().executeAsList().map { it.toStored(attachmentsOf(it.id)) }
 
     fun markPushed(id: String, pushedVersion: Long, state: MemoState) {
-        queries.markPushed(pushedVersion, state.content, state.pinned, state.archived, state.position, id)
+        queries.markPushed(pushedVersion, state.content, state.pinned, state.archived, state.position, state.created, id)
     }
 
     /**
@@ -166,6 +166,7 @@ class NoteStore(
             trashed_at = trashedAt,
             updated_at = updatedAt,
             position = state.position,
+            created = state.created,
             synced_content = state.content,
             id = id,
             expected_version = expectedVersion,
@@ -176,7 +177,7 @@ class NoteStore(
      * A memo tagged `#trash` and archived arrives in the trash as of [now], not of its last change: the tag may be
      * the user's own on an old memo, and the note has all its days here before it is deleted for good.
      */
-    fun insertFromServer(id: String, content: MemoContent, state: MemoState, createdAt: Long, updatedAt: Long, now: Long) {
+    fun insertFromServer(id: String, content: MemoContent, state: MemoState, updatedAt: Long, now: Long) {
         queries.insertFromServer(
             id = id,
             title = content.title,
@@ -186,7 +187,7 @@ class NoteStore(
             archived = state.archived && !content.trashed,
             trashed_at = if (content.trashed) now else null,
             synced_archived = state.archived,
-            created_at = createdAt,
+            created = state.created,
             updated_at = updatedAt,
             position = state.position,
             synced_content = state.content,
@@ -195,7 +196,7 @@ class NoteStore(
 
     /** Records [state] as the server's copy without touching the note. */
     fun acceptServer(id: String, state: MemoState) {
-        queries.acceptServer(state.content, state.pinned, state.archived, state.position, id)
+        queries.acceptServer(state.content, state.pinned, state.archived, state.position, state.created, id)
     }
 
     /** The server no longer has this note; it will be created again on the next push, its attachments with it. */
@@ -272,6 +273,6 @@ private fun NoteRow.toStored(files: List<AttachmentRow>): StoredNote {
         version = version,
         syncedVersion = synced_version,
         onServer = on_server,
-        synced = if (content == null) null else MemoState(content, synced_pinned ?: false, synced_archived ?: false, synced_position ?: position),
+        synced = if (content == null) null else MemoState(content, synced_pinned ?: false, synced_archived ?: false, synced_position ?: position, synced_created ?: (created_at / 1000)),
     )
 }

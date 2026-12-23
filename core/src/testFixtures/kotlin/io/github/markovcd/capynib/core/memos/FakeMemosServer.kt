@@ -36,16 +36,22 @@ class FakeMemosServer : MemosApi {
         private set
     private var clock = 1_000L
 
-    /** A memo created or edited on the server by someone else, such as the memos web UI. An edit keeps its position; a new memo goes on top. */
+    /** A memo created or edited on the server by someone else, such as the memos web UI. An edit keeps its position and date; a new memo goes on top. */
     fun put(id: String, content: String, pinned: Boolean = false, archived: Boolean = false) {
-        val position = memos[id]?.state?.position ?: ++clock
-        memos[id] = ServerMemo(id, MemoState(content, pinned, archived, position), ++clock, clock, memos[id]?.attachments.orEmpty())
+        val state = memos[id]?.state?.copy(content = content, pinned = pinned, archived = archived) ?: MemoState(content, pinned, archived, position = ++clock)
+        memos[id] = ServerMemo(id, state, ++clock, memos[id]?.attachments.orEmpty())
     }
 
-    /** A memo moved on the server by someone else: its create time changed. */
+    /** A memo moved on the server by another device. */
     fun move(id: String, position: Long) {
         val memo = memos.getValue(id)
         memos[id] = memo.copy(state = memo.state.copy(position = position), updatedAt = ++clock)
+    }
+
+    /** A memo given another create time on the server by someone else. */
+    fun redate(id: String, created: Long) {
+        val memo = memos.getValue(id)
+        memos[id] = memo.copy(state = memo.state.copy(created = created), updatedAt = ++clock)
     }
 
     override suspend fun listAll(): ApiResult.Answer<List<ServerMemo>> {
@@ -66,7 +72,7 @@ class FakeMemosServer : MemosApi {
         if (offline) return unreachable
         if (id in memos) return ApiResult.AlreadyExists
         if (state.content.length > contentLimit) return tooLong(id)
-        memos[id] = ServerMemo(id, state, ++clock, clock)
+        memos[id] = ServerMemo(id, state, ++clock)
         if (loseNextCreateReply) {
             loseNextCreateReply = false
             return unreachable

@@ -3,8 +3,8 @@ package io.github.markovcd.capynib.core.note
 /**
  * A note as the user sees it. [body] is plain text in which `- [ ] ` and `- [x] ` lines
  * are checklist items (see [Checklist]). Times are epoch milliseconds; [trashedAt] is set while
- * the note is in the trash. [position] orders the board, highest first; it is the memo's create
- * time in epoch seconds (ADR 0008). [recordings] are the voice clips in it and
+ * the note is in the trash. [position] orders the board, highest first; it is
+ * the time the note was made, in epoch seconds, until the note is moved (ADR 0013). [recordings] are the voice clips in it and
  * [photos] its images, each oldest first.
  */
 data class Note(

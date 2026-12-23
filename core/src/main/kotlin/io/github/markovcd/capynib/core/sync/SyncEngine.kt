@@ -97,7 +97,7 @@ class SyncEngine(
         val local = store.stored(memo.id)
         val taken = when (val step = PullStep.of(local, memo.state)) {
             PullStep.Insert -> {
-                store.insertFromServer(memo.id, memo.state.toContent(), memo.state, memo.createdAt, memo.updatedAt, clock())
+                store.insertFromServer(memo.id, memo.state.toContent(), memo.state, memo.updatedAt, clock())
                 report.copy(received = report.received + 1)
             }
             PullStep.InStep -> report

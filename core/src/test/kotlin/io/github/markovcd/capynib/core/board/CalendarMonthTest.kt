@@ -16,10 +16,10 @@ class CalendarMonthTest {
     private val warsaw = ZoneId.of("Europe/Warsaw")
     private val october = YearMonth.of(2026, 10)
 
-    /** A note made at [made], whose memo is dated the same unless it was [dated] otherwise. */
-    private fun note(id: String, made: LocalDateTime, zone: ZoneId = warsaw, dated: LocalDateTime = made): Note {
+    /** A note made at [made], at the place of a note made at [placed]. */
+    private fun note(id: String, made: LocalDateTime, zone: ZoneId = warsaw, placed: LocalDateTime = made): Note {
         val createdAt = made.atZone(zone).toInstant().toEpochMilli()
-        return Note(id, id, "", NoteColor.Default, false, false, createdAt, createdAt, dated.atZone(zone).toEpochSecond())
+        return Note(id, id, "", NoteColor.Default, false, false, createdAt, createdAt, placed.atZone(zone).toEpochSecond())
     }
 
     /** Each week as day numbers, 0 where the week runs outside the month. */
@@ -60,14 +60,13 @@ class CalendarMonthTest {
     }
 
     @Test
-    fun A_note_falls_on_the_day_its_memo_is_dated_on_every_device() {
-        // Synced from a memo dated the 2nd, though this device received it on the 14th.
-        val synced = note("synced", LocalDateTime.of(2026, 10, 14, 9, 0), dated = LocalDateTime.of(2026, 10, 2, 9, 0))
+    fun A_note_moved_on_the_board_stays_on_the_day_it_was_made() {
+        val moved = note("moved", LocalDateTime.of(2026, 10, 14, 9, 0), placed = LocalDateTime.of(2026, 10, 2, 9, 0))
 
-        val calendar = CalendarMonth.of(listOf(synced), october, warsaw, DayOfWeek.MONDAY)
+        val calendar = CalendarMonth.of(listOf(moved), october, warsaw, DayOfWeek.MONDAY)
 
-        assertEquals(listOf("synced"), calendar.day(LocalDate.of(2026, 10, 2))!!.notes.map { it.id })
-        assertEquals(emptyList<Note>(), calendar.day(LocalDate.of(2026, 10, 14))!!.notes)
+        assertEquals(listOf("moved"), calendar.day(LocalDate.of(2026, 10, 14))!!.notes.map { it.id })
+        assertEquals(emptyList<Note>(), calendar.day(LocalDate.of(2026, 10, 2))!!.notes)
     }
 
     @Test

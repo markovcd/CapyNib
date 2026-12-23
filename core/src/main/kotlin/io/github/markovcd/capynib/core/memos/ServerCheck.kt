@@ -25,11 +25,11 @@ class ServerCheck(private val api: MemosApi, private val probeId: String = UUID.
         }
         record(Capability.ListMemos, problem(api.listAll()))
 
-        val created = MemoState(PROBE_TEXT, pinned = false, archived = false, position = PROBE_POSITION)
+        val created = MemoState(PROBE_TEXT, pinned = false, archived = false, position = PROBE_CREATED, created = PROBE_CREATED)
         val createdOk = record(Capability.CreateWithId, problem(api.create(probeId, created)) { it.id == probeId && it.state == created })
         if (!createdOk) {
             for (rest in listOf(Capability.Find, Capability.Update, Capability.ListArchived, Capability.Recordings, Capability.Delete)) record(rest, NEEDS_CREATE)
-            // A create can write the memo and still fail, such as when the call that sets its place is refused.
+            // A create can write the memo and still fail, such as when the call that pins or archives it is refused.
             val cleared = when (api.delete(probeId)) {
                 is ApiResult.Ok, ApiResult.NotFound -> true
                 is ApiResult.Failed -> false
@@ -39,7 +39,7 @@ class ServerCheck(private val api: MemosApi, private val probeId: String = UUID.
 
         record(Capability.Find, problem(api.find(probeId)) { it.id == probeId && it.state == created })
 
-        val changed = MemoState("$PROBE_TEXT Changed.", pinned = true, archived = true, position = PROBE_POSITION + 3_600)
+        val changed = MemoState("$PROBE_TEXT Changed.", pinned = true, archived = true, position = PROBE_CREATED + 7_200, created = PROBE_CREATED + 3_600)
         val updatedOk = record(Capability.Update, problem(api.update(probeId, changed)) { it.state == changed })
         if (updatedOk) {
             val listed = api.listAll()
@@ -78,7 +78,7 @@ class ServerCheck(private val api: MemosApi, private val probeId: String = UUID.
         const val PROBE_TEXT = "Capynib server check. Safe to delete."
 
         /** The test memo's create time, 2023-11-14, low in the server's list while it exists. */
-        const val PROBE_POSITION = 1_700_000_000L
+        const val PROBE_CREATED = 1_700_000_000L
         const val PROBE_FILE = "capynib-check.m4a"
         val PROBE_CLIP = PROBE_TEXT.encodeToByteArray()
         const val NEEDS_CREATE = "not checked: needs a memo created under Capynib's own id"

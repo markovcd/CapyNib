@@ -1,0 +1,3 @@
+-- The memo's create time, apart from the note's position (ADR 0013); until then they were one.
+ALTER TABLE note ADD COLUMN synced_created INTEGER;
+UPDATE note SET synced_created = synced_position;

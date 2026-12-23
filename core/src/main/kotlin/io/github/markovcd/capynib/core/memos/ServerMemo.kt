@@ -4,7 +4,6 @@ package io.github.markovcd.capynib.core.memos
 data class ServerMemo(
     val id: String,
     val state: MemoState,
-    val createdAt: Long,
     val updatedAt: Long,
     val attachments: List<ServerAttachment> = emptyList(),
 )

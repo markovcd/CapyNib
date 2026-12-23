@@ -8,7 +8,7 @@ import io.github.markovcd.capynib.core.store.StoredNote
 
 /** The memo a note is written to the server as. Memos has no trash, so a note in the trash is archived and tagged `#trash` there (ADR 0006). */
 fun Note.toMemoState(): MemoState =
-    (archived || inTrash).let { MemoState(MemoCodec.encode(MemoContent(title, body, color, inTrash), it), pinned, it, position) }
+    (archived || inTrash).let { MemoState(MemoCodec.encode(MemoContent(title, body, color, inTrash), it), pinned, it, position, created = createdAt / 1000) }
 
 /** The note content of the memo. */
 internal fun MemoState.toContent(): MemoContent = MemoCodec.decode(content, archived)

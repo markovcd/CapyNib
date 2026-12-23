@@ -1,5 +1,7 @@
 # 8. A note's place on the board is its memo's create time
 
+Superseded by [ADR 0013](0013-a-memos-create-time-is-when-its-note-was-made.md).
+
 ## Context
 
 Notes can be dragged to a new place on the board, as in Keep, and the place has to survive a

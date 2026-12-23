@@ -15,6 +15,7 @@
 - The other notes still sync when one is longer than the memos server accepts, and the other recordings and photos when one is larger.
 - Fast typing in a note no longer scrambles letters.
 - Typing uses less data: it sends the edited note instead of also downloading every note at each pause.
+- Dragging a note no longer changes its date in the calendar and the memos web app. Update every device: an older version shows a moved note's place as text at its end.
 
 ## 0.2.0 - 2026-11-09
 
