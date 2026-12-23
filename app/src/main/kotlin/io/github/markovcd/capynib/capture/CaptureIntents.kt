@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
 import io.github.markovcd.capynib.core.note.Capture
+import io.github.markovcd.capynib.core.note.Photo
 import io.github.markovcd.capynib.ui.MainActivity
 
 /** The intents that start a quick capture, and the [Capture] each one asks for. */
@@ -66,5 +67,5 @@ object CaptureIntents {
     }
 
     private val Intent.sharesImages: Boolean
-        get() = (action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE) && type?.startsWith("image/") == true
+        get() = (action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE) && type?.let(Photo::isPhoto) == true
 }
