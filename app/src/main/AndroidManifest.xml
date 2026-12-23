@@ -50,10 +50,11 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- The reminder alarm, and the system broadcasts after which it is set again; all are protected broadcasts. -->
+        <!-- The reminder alarm, and the system broadcasts after which it is set again. The system reaches a
+             receiver that is not exported; other apps do not. -->
         <receiver
             android:name=".reminder.ReminderReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
