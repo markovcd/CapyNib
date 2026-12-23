@@ -31,8 +31,9 @@ sqldelight {
 
 dependencies {
     api(libs.coroutines.core)
+    // HttpMemosApi and BrowserSignIn take an OkHttpClient, so callers need the type to compile.
+    api(libs.okhttp)
     implementation(libs.serialization.json)
-    implementation(libs.okhttp)
     implementation(libs.sqldelight.coroutines)
 
     // Doubles and helpers other modules' tests use too: a fake and a live memos server, temp stores.
