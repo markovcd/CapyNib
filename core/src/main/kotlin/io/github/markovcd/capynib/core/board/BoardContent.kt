@@ -22,7 +22,7 @@ data class BoardContent(
     fun sectionOf(id: String): List<Note> = listOf(pinned, others).firstOrNull { notes -> notes.any { it.id == id } }.orEmpty()
 
     /** Whether a card can be dragged to a new place: only on the notes shelf, and only while no [query] or [tag] narrows it. */
-    fun canMove(shelf: Shelf, query: String): Boolean = shelf == Shelf.Notes && query.isBlank() && tag == null
+    fun canMove(shelf: Shelf, query: String): Boolean = canMove(shelf) && query.isBlank() && tag == null
 
     /**
      * The positions that put note [id] at index [to] of its section, pinned or others, for
@@ -50,6 +50,9 @@ data class BoardContent(
     }
 
     companion object {
+        /** Whether notes on [shelf] have places to move between: the archive and the trash keep their own order. */
+        fun canMove(shelf: Shelf): Boolean = shelf == Shelf.Notes
+
         /**
          * The notes on [shelf], narrowed to those whose title or text contains [query] and that have
          * [tag]. A tag no note on the shelf has narrows nothing. Keeps the order given, except that

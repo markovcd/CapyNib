@@ -26,6 +26,9 @@ data class Note(
 
     val inTrash: Boolean get() = trashedAt != null
 
+    /** What the note is called: its title, or else its first line with any text, without a checklist item's box; empty when it has neither. */
+    val heading: String get() = title.ifBlank { Checklist.parse(body).firstOrNull { it.text.isNotBlank() }?.text.orEmpty() }
+
     /** Same user-visible content, ignoring id, times, recordings and photos. */
     fun sameContentAs(other: Note): Boolean =
         title == other.title && body == other.body && color == other.color && pinned == other.pinned && archived == other.archived

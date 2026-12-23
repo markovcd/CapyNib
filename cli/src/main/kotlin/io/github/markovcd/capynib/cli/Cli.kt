@@ -79,7 +79,7 @@ class Cli(
         } else {
             content.notes.forEach { note ->
                 val pin = if (note.pinned) "*" else " "
-                out.appendLine("${note.id}  $pin ${note.color.key.padEnd(8)} ${note.title.ifEmpty { note.body.lineSequence().first() }}")
+                out.appendLine("${note.id}  $pin ${note.color.key.padEnd(8)} ${note.heading}")
             }
         }
         return ExitCode.OK
@@ -131,10 +131,14 @@ class Cli(
 
     private fun move(store: NoteStore, note: Note, operands: List<String>, err: Appendable): Int {
         val shelf = Shelf.of(note)
+        if (!BoardContent.canMove(shelf)) {
+            err.appendLine("move: ${note.id} is on the ${shelf.name.lowercase()} shelf; only notes in use can be moved")
+            return ExitCode.USAGE
+        }
         val content = BoardContent.of(store.visible(), shelf = shelf)
-        val section = if (note.pinned) content.pinned else content.others
+        val section = content.sectionOf(note.id)
         val index = operands.getOrNull(1)?.toIntOrNull()
-        if (shelf == Shelf.Trash || index == null || index !in section.indices) {
+        if (index == null || index !in section.indices) {
             err.appendLine("move: ${note.id} goes to a place from 0 to ${section.lastIndex} among the ${if (note.pinned) "pinned" else "other"} notes, not '${operands.getOrNull(1)}'")
             return ExitCode.USAGE
         }
@@ -161,7 +165,10 @@ class Cli(
         if (args.flag("json")) {
             out.appendLine(json.encodeToString(SyncJson.of(report)))
         } else {
-            out.appendLine("received ${report.received}, sent ${report.sent}, deleted here ${report.deletedHere}, deleted there ${report.deletedThere}, conflicts ${report.conflicts}")
+            out.appendLine(
+                "received ${report.received}, sent ${report.sent}, deleted here ${report.deletedHere}, deleted there ${report.deletedThere}, " +
+                    "conflicts ${report.conflicts}, refused ${report.refused}",
+            )
         }
         report.failure?.let { err.appendLine("sync failed: ${it.message}") }
         return if (report.succeeded) ExitCode.OK else ExitCode.SYNC_FAILED

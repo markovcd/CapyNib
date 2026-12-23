@@ -11,6 +11,7 @@ data class SyncJson(
     val deletedHere: Int,
     val deletedThere: Int,
     val conflicts: Int,
+    val refused: Int,
     val failure: String? = null,
 ) {
     companion object {
@@ -20,6 +21,7 @@ data class SyncJson(
             report.deletedHere,
             report.deletedThere,
             report.conflicts,
+            report.refused,
             report.failure?.let { "${it.javaClass.simpleName}: ${it.message}" },
         )
     }

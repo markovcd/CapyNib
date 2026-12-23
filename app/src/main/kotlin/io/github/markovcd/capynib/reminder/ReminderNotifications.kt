@@ -31,7 +31,7 @@ class ReminderNotifications(private val context: Context) {
             NotificationChannel(CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_HIGH),
         )
         val lines = Checklist.parse(note.body).map { it.text }.filter { it.isNotBlank() }
-        val title = note.title.ifBlank { lines.firstOrNull() ?: context.getString(R.string.reminder_untitled) }
+        val title = note.heading.ifEmpty { context.getString(R.string.reminder_untitled) }
         val text = (if (note.title.isBlank()) lines.drop(1) else lines).joinToString("\n")
         val open = PendingIntent.getActivity(
             context,

@@ -151,6 +151,25 @@ class CliTest {
     }
 
     @Test
+    fun Move_is_refused_off_the_notes_shelf_as_on_the_board() {
+        val id = run("add", "--body", "old", "--pinned").out.trim()
+        run("add", "--body", "older")
+        run("edit", id, "--archive")
+
+        val ran = run("move", id, "0")
+
+        assertEquals(ExitCode.USAGE, ran.code)
+        assertTrue(ran.err, ran.err.contains("only notes in use can be moved"))
+    }
+
+    @Test
+    fun A_note_without_a_title_is_listed_by_its_first_written_line() {
+        val id = run("add", "--body", "\n- [ ] eggs").out.trim()
+
+        assertEquals("$id    default  eggs\n", run("list").out)
+    }
+
+    @Test
     fun Delete_moves_a_note_to_the_trash_and_restore_brings_it_back() {
         val id = run("add", "--body", "x").out.trim()
 
@@ -252,6 +271,21 @@ class CliTest {
         assertEquals(ExitCode.OK, ran.code)
         assertEquals(1, json(ran.out).jsonObject["sent"]!!.jsonPrimitive.content.toInt())
         assertEquals("hello", server.memos.values.single().state.content)
+    }
+
+    @Test
+    fun Sync_reports_the_notes_the_server_refused() {
+        env = mapOf("CAPYNIB_TOKEN" to "t", "CAPYNIB_SERVER" to "https://memos.example.com")
+        server.contentLimit = 10
+        run("add", "--body", "hello")
+        run("add", "--body", "far longer than the server takes")
+
+        val ran = run("sync", "--json")
+
+        assertEquals(ExitCode.SYNC_FAILED, ran.code)
+        assertEquals(1, json(ran.out).jsonObject["refused"]!!.jsonPrimitive.content.toInt())
+        val again = run("sync").out
+        assertTrue(again, again.contains("refused 1"))
     }
 
     @Test
