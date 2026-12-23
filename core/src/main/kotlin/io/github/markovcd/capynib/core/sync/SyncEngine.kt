@@ -1,11 +1,11 @@
 package io.github.markovcd.capynib.core.sync
 
 import io.github.markovcd.capynib.core.memos.ApiResult
+import io.github.markovcd.capynib.core.memos.MemoState
 import io.github.markovcd.capynib.core.memos.MemosApi
 import io.github.markovcd.capynib.core.memos.ServerAddress
 import io.github.markovcd.capynib.core.memos.ServerMemo
 import io.github.markovcd.capynib.core.memos.SyncFailure
-import io.github.markovcd.capynib.core.note.MemoCodec
 import io.github.markovcd.capynib.core.store.NoteStore
 import io.github.markovcd.capynib.core.store.StoredAttachment
 import io.github.markovcd.capynib.core.store.StoredNote
@@ -18,7 +18,7 @@ import io.github.markovcd.capynib.core.store.Trash
  * changed on the server replaces a note with no local edits; when both sides changed, the local edit
  * wins and the server's version is kept as a new note, so nothing is lost ([PullStep]). Then notes that
  * have been in the trash for [trashDays] are deleted. Then push every note with
- * local edits. A note the server refuses, such as one longer than it accepts, stays pending and the rest are
+ * local edits, or whose memo a restore in the memos web app left tagged `#trash`. A note the server refuses, such as one longer than it accepts, stays pending and the rest are
  * still pushed; the sync reports the first refusal. Notes are created on the server under their own id, so a create that is retried after
  * a lost reply updates instead of duplicating. Notes last synced with another [server] or user are
  * sent to this one as new.
@@ -58,9 +58,10 @@ class SyncEngine(
         val byId = serverMemos.associateBy { it.id }
 
         for (memo in serverMemos) {
-            report = when (val step = PullStep.of(store.stored(memo.id), memo.state)) {
+            val local = store.stored(memo.id)
+            report = when (val step = PullStep.of(local, memo.state)) {
                 PullStep.Insert -> {
-                    store.insertFromServer(memo.id, MemoCodec.decode(memo.state.content), memo.state, memo.createdAt, memo.updatedAt, clock())
+                    store.insertFromServer(memo.id, memo.state.toContent(), memo.state, memo.createdAt, memo.updatedAt, clock())
                     report.copy(received = report.received + 1)
                 }
                 PullStep.InStep -> report
@@ -69,7 +70,7 @@ class SyncEngine(
                     report
                 }
                 is PullStep.Take ->
-                    if (store.applyServer(memo.id, step.version, MemoCodec.decode(memo.state.content), memo.state, memo.updatedAt, clock())) {
+                    if (store.applyServer(memo.id, step.version, memo.state.withoutLeftoverTrashTag(local).toContent(), memo.state, memo.updatedAt, clock())) {
                         step.position?.let { store.move(mapOf(memo.id to it)) }
                         report.copy(received = report.received + 1)
                     } else {
@@ -82,7 +83,7 @@ class SyncEngine(
                     report
                 }
                 PullStep.Conflict -> {
-                    keepServerCopy(memo)
+                    keepServerCopy(memo.state.withoutLeftoverTrashTag(local))
                     store.acceptServer(memo.id, memo.state)
                     report.copy(conflicts = report.conflicts + 1)
                 }
@@ -105,16 +106,16 @@ class SyncEngine(
         return report
     }
 
-    private fun keepServerCopy(memo: ServerMemo) {
-        val content = MemoCodec.decode(memo.state.content)
+    private fun keepServerCopy(memo: MemoState) {
+        val content = memo.toContent()
         val copy = store.create(clock(), content.title, content.body, content.color)
-        store.save(copy.copy(pinned = memo.state.pinned, archived = memo.state.archived), clock())
+        store.save(copy.copy(pinned = memo.pinned, archived = memo.archived), clock())
     }
 
     private suspend fun push(pulled: SyncReport): SyncReport {
         var report = pulled
         var refusal: SyncFailure? = null
-        for (local in store.pending()) {
+        for (local in store.pending() + store.syncedWithTrashTagInUse().filter { it.ownsTrashTag }) {
             when {
                 local.deleted -> {
                     pushDelete(local)?.let { return report.copy(failure = it) }

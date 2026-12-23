@@ -250,6 +250,70 @@ class SyncEngineTest {
     }
 
     @Test
+    fun A_note_restored_in_the_memos_web_app_loses_the_trash_tag_there_too() = runTest {
+        val note = note(title = "Old", body = "wanted", color = NoteColor.Sand)
+        store.trash(note.id, ++now)
+        engine.sync()
+
+        server.put(note.id, "# Old\n\nwanted, and edited\n\n#color/sand\n\n#trash")
+        engine.sync()
+
+        val back = store.get(note.id)!!
+        assertEquals(listOf("wanted, and edited", NoteColor.Sand, false), listOf(back.body, back.color, back.inTrash))
+        assertEquals("# Old\n\nwanted, and edited\n\n#color/sand", server.memos.getValue(note.id).state.content)
+        assertEquals(0, engine.sync().sent)
+    }
+
+    @Test
+    fun A_trash_tag_left_by_a_restore_goes_with_a_later_sync_when_the_server_refuses_the_first() = runTest {
+        val note = note(body = "wanted")
+        store.trash(note.id, ++now)
+        engine.sync()
+        server.put(note.id, "wanted\n\n#trash")
+        server.contentLimit = 0
+        engine.sync()
+
+        server.contentLimit = Int.MAX_VALUE
+        server.put(note.id, "edited meanwhile\n\n#trash")
+        engine.sync()
+
+        assertEquals("edited meanwhile", server.memos.getValue(note.id).state.content)
+        assertEquals(listOf("edited meanwhile"), store.visible().map { it.body })
+    }
+
+    @Test
+    fun A_note_restored_here_and_in_the_memos_web_app_at_once_is_not_doubled() = runTest {
+        val note = note(body = "wanted")
+        store.trash(note.id, ++now)
+        engine.sync()
+
+        store.restore(note.id, ++now)
+        server.put(note.id, "wanted\n\n#trash")
+        engine.sync()
+
+        assertEquals(listOf("wanted"), store.visible().map { it.body })
+        assertEquals("wanted", server.memos.getValue(note.id).state.content)
+    }
+
+    @Test
+    fun A_trash_tag_the_user_wrote_on_a_note_in_use_is_text_and_survives_edits_on_both_sides() = runTest {
+        server.put("mine", "take out the\n#trash")
+        engine.sync()
+        assertEquals("take out the\n#trash", store.get("mine")!!.body)
+        assertEquals("take out the\n#trash", server.memos.getValue("mine").state.content)
+
+        store.save(store.get("mine")!!.copy(body = "today: take out the\n#trash"), ++now)
+        engine.sync()
+        assertEquals("today: take out the\n#trash", server.memos.getValue("mine").state.content)
+
+        server.put("mine", "tomorrow: take out the\n#trash")
+        engine.sync()
+        engine.sync()
+        assertEquals("tomorrow: take out the\n#trash", store.get("mine")!!.body)
+        assertEquals("tomorrow: take out the\n#trash", server.memos.getValue("mine").state.content)
+    }
+
+    @Test
     fun A_note_trashed_on_one_device_is_in_the_trash_on_another() = runTest {
         val tabletStore = stores.open("t")
         val tablet = SyncEngine(tabletStore, server, FakeMemosServer.ADDRESS) { now }

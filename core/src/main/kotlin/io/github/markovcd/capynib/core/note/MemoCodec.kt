@@ -17,6 +17,9 @@ package io.github.markovcd.capynib.core.note
  * trailing tag and a note in the trash ends with the `#trash` tag, so all three survive editing in the memos web UI. A body line that would be misread as
  * either (or that starts with a backslash) is written with a leading backslash, which keeps
  * `decode(encode(x)) == x` for every note.
+ *
+ * Only an archived memo can be in the trash, so at the end of any other `#trash` is the user's own text, read and
+ * written as it stands.
  */
 object MemoCodec {
     private const val TITLE_PREFIX = "# "
@@ -24,14 +27,14 @@ object MemoCodec {
     private const val TRASH = "#trash"
     private const val ESCAPE = '\\'
 
-    fun encode(content: MemoContent): String {
+    fun encode(content: MemoContent, archived: Boolean): String {
         val hasTitle = content.title.isNotEmpty()
         val hasColor = content.color != NoteColor.Default
         val lines = if (content.body.isEmpty()) mutableListOf() else content.body.split('\n').toMutableList()
         lines.indices.forEach { i ->
             val first = i == 0 && !hasTitle
             val last = i == lines.lastIndex && !hasColor
-            if ((first && needsEscapeAsFirst(lines[i])) || (last && needsEscapeAsLast(lines[i]))) {
+            if ((first && needsEscapeAsFirst(lines[i])) || (last && (needsEscapeAsLast(lines[i]) || archived && lines[i] == TRASH))) {
                 lines[i] = ESCAPE + lines[i]
             }
         }
@@ -44,7 +47,7 @@ object MemoCodec {
         return parts.joinToString("\n\n")
     }
 
-    fun decode(markdown: String): MemoContent {
+    fun decode(markdown: String, archived: Boolean): MemoContent {
         val lines = if (markdown.isEmpty()) mutableListOf() else markdown.split('\n').toMutableList()
 
         var title = ""
@@ -53,7 +56,7 @@ object MemoCodec {
             if (lines.isNotEmpty() && lines.first().isEmpty()) lines.removeAt(0)
         }
 
-        val trashed = lines.lastOrNull() == TRASH
+        val trashed = archived && lines.lastOrNull() == TRASH
         if (trashed) {
             lines.removeAt(lines.lastIndex)
             if (lines.isNotEmpty() && lines.last().isEmpty()) lines.removeAt(lines.lastIndex)
@@ -79,7 +82,7 @@ object MemoCodec {
 
     private fun needsEscapeAsFirst(line: String) = line.startsWith(TITLE_PREFIX) || line.startsWith(ESCAPE)
 
-    private fun needsEscapeAsLast(line: String) = colorOf(line) != null || line == TRASH || line.startsWith(ESCAPE)
+    private fun needsEscapeAsLast(line: String) = colorOf(line) != null || line.startsWith(ESCAPE)
 
     private fun colorOf(line: String): NoteColor? =
         if (line.startsWith(COLOR_PREFIX)) {

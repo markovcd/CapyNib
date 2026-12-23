@@ -33,7 +33,7 @@ internal sealed interface PullStep {
                 local == null -> Insert
                 local.onServer && synced == memo -> InStep
                 local.deleted || !local.onServer -> Claim
-                !local.hasLocalEdits || local.note.toMemoState() == memo -> Take(local.version, position = null)
+                !local.hasLocalEdits || local.note.toMemoState() == memo.withoutLeftoverTrashTag(local) -> Take(local.version, position = null)
                 synced != null && memo.sameContentAs(synced) -> Keep(memo.position.takeIf { local.note.position == synced.position })
                 // Only moved here: the server's edit is taken, and the move goes out after it.
                 synced != null && local.note.toMemoState().sameContentAs(synced) -> Take(local.version, local.note.position)

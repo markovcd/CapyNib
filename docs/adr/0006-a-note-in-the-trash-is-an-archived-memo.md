@@ -35,6 +35,10 @@ device and the memos web app can tell the trash from the archive.
   Its own archived flag is not on the server, so restoring it there puts it on the board.
 - A memo untagged elsewhere leaves the trash; one archived and never tagged, written before the tag,
   leaves a note already in the trash where it is.
+- The memos web app restores a note by taking its memo out of the archive, which leaves the tag. A device
+  that knew the memo in the trash takes the tag off it (`withoutLeftoverTrashTag`) with its next sync.
+- `#trash` at the end of a memo that is not archived is otherwise the user's own text and stays. A device
+  that never knew the memo in the trash shows a leftover tag as text until one that did takes it off.
 - Each device empties the trash on its own days, and the first to delete the memo deletes it everywhere.
   With a server, only a sync empties it, after the pull, so a note restored elsewhere is not deleted by a
   device that had not heard. Without one, the board on opening and a change of the setting still do.

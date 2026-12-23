@@ -102,6 +102,24 @@ class MemosServerTest {
     }
 
     @Test
+    fun A_trashed_note_taken_out_of_the_archive_in_memos_is_back_in_use_and_untagged_there() = runTest {
+        val live = LiveMemos.connect()
+        val api = live.api()
+        val phone = stores.open("phone-")
+        val note = phone.create(++now, "", "wanted", NoteColor.Sand)
+        phone.trash(note.id, ++now)
+        SyncEngine(phone, api, live.server) { now }.sync()
+
+        val trashed = (api.listAll() as ApiResult.Ok).value.single()
+        api.update(note.id, trashed.state.copy(archived = false))
+        assertEquals(null, SyncEngine(phone, api, live.server) { now }.sync().failure)
+
+        val restored = (api.listAll() as ApiResult.Ok).value.single().state
+        assertEquals(listOf("wanted\n\n#color/sand", false), listOf(restored.content, restored.archived))
+        assertEquals(false, phone.get(note.id)!!.inTrash)
+    }
+
+    @Test
     fun A_note_moved_on_one_device_is_in_the_same_place_on_another_through_memos() = runTest {
         val live = LiveMemos.connect()
         val phone = stores.open("phone-")
@@ -167,7 +185,7 @@ class MemosServerTest {
             memo["content"]!!.jsonPrimitive.content to memo["tags"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }
         }
         for (note in notes) {
-            val content = MemoCodec.encode(MemoContent(note.title, note.body, note.color))
+            val content = MemoCodec.encode(MemoContent(note.title, note.body, note.color), archived = false)
             val expected = serverTags.getValue(content).filterNot { it == "color" || it.startsWith("color/") }
             assertEquals(content, expected, NoteTags.of(note).flatMap(NoteTags::withParents).distinct())
         }

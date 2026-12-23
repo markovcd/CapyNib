@@ -6,7 +6,7 @@ package io.github.markovcd.capynib.core.note
  */
 object NoteTags {
     /** The tags written in [note], in order, each once. The color is not a tag here, though memos lists it as one. */
-    fun of(note: Note): List<String> = written(MemoCodec.encode(MemoContent(note.title, note.body, NoteColor.Default)))
+    fun of(note: Note): List<String> = written(MemoCodec.encode(MemoContent(note.title, note.body, NoteColor.Default), note.archived || note.inTrash))
 
     /** The tags memos lists for a memo with this [markdown]: each tag written, with the tags it is inside. */
     fun inMemo(markdown: String): List<String> = written(markdown).flatMap(::withParents).distinct()

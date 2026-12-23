@@ -125,6 +125,10 @@ class NoteStore(
 
     fun pending(): List<StoredNote> = queries.pending().executeAsList().map { it.toStored(attachmentsOf(it.id)) }
 
+    /** Notes with nothing to send whose memo is out of the archive and ends with `#trash`. */
+    fun syncedWithTrashTagInUse(): List<StoredNote> =
+        queries.syncedWithTrashTagInUse().executeAsList().map { it.toStored(attachmentsOf(it.id)) }
+
     fun onServer(): List<StoredNote> = queries.onServer().executeAsList().map { it.toStored(attachmentsOf(it.id)) }
 
     fun markPushed(id: String, pushedVersion: Long, state: MemoState) {
@@ -142,7 +146,7 @@ class NoteStore(
             !state.archived -> null
             content.trashed -> stored?.note?.trashedAt ?: now
             // Untagged elsewhere: restored to the archive. Never tagged: trashed here before the tag was written.
-            stored?.synced?.let { MemoCodec.decode(it.content).trashed } == true -> null
+            stored?.synced?.let { MemoCodec.decode(it.content, it.archived).trashed } == true -> null
             else -> stored?.note?.trashedAt
         }
         return queries.applyServer(
@@ -165,15 +169,14 @@ class NoteStore(
      * the user's own on an old memo, and the note has all its days here before it is deleted for good.
      */
     fun insertFromServer(id: String, content: MemoContent, state: MemoState, createdAt: Long, updatedAt: Long, now: Long) {
-        val trashed = content.trashed && state.archived
         queries.insertFromServer(
             id = id,
             title = content.title,
             body = content.body,
             color = content.color.key,
             pinned = state.pinned,
-            archived = state.archived && !trashed,
-            trashed_at = if (trashed) now else null,
+            archived = state.archived && !content.trashed,
+            trashed_at = if (content.trashed) now else null,
             synced_archived = state.archived,
             created_at = createdAt,
             updated_at = updatedAt,
