@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -18,6 +17,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Everything the note screen does, without the screen. Each change shows at once in [note], is
@@ -40,17 +40,23 @@ class NoteEditor(
     private val writeLock = Mutex()
     private val unsaved = MutableStateFlow(0)
     private val saveWaiting = AtomicBoolean(false)
+    private val edits = AtomicLong(0)
 
     val note: StateFlow<Note> = current.asStateFlow()
 
     val isChecklist: Boolean get() = Checklist.isChecklist(current.value.body)
 
     init {
+        // An emission's read may predate the editor's latest write, so it only prompts a fresh read,
+        // which counts if no edit was made while it ran.
         scope.launch {
-            store.observe(initial.id).filterNotNull().collect { stored ->
+            store.observe(initial.id).collect {
+                if (unsaved.value != 0) return@collect
+                val before = edits.get()
+                val stored = withContext(io) { store.get(initial.id) } ?: return@collect
                 val changed = !stored.sameContentAs(current.value) || stored.trashedAt != current.value.trashedAt ||
                     stored.recordings != current.value.recordings || stored.photos != current.value.photos
-                if (unsaved.value == 0 && changed) current.value = stored
+                if (unsaved.value == 0 && edits.get() == before && changed) current.value = stored
             }
         }
     }
@@ -167,6 +173,7 @@ class NoteEditor(
     }
 
     private fun write(action: () -> Unit) {
+        edits.incrementAndGet()
         unsaved.update { it + 1 }
         writeScope.launch {
             writeLock.withLock { withContext(io) { action() } }

@@ -5,6 +5,8 @@ import io.github.markovcd.capynib.core.note.Photo
 import io.github.markovcd.capynib.core.note.Recording
 import io.github.markovcd.capynib.core.store.NoteStore
 import io.github.markovcd.capynib.core.store.TempStores
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -16,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.coroutines.CoroutineContext
 
 class NoteEditorTest {
     @get:Rule
@@ -254,5 +257,37 @@ class NoteEditorTest {
         runCurrent()
 
         assertEquals("from server", editor.note.value.body)
+    }
+
+    @Test
+    fun A_read_of_the_store_that_predates_the_last_keystroke_does_not_take_it_back() = runTest {
+        val reads = HeldDispatcher()
+        val writes = UnconfinedTestDispatcher(testScheduler)
+        store = TempStores(folder).open(dispatcher = reads)
+        val editor = NoteEditor(store, store.create(0), backgroundScope, writes, { testScheduler.currentTime }, CoroutineScope(writes)) { saves++ }
+        runCurrent()
+        reads.release()
+        runCurrent()
+
+        editor.setBody("Short no")
+        runCurrent()
+        reads.release()
+        editor.setBody("Short not")
+        runCurrent()
+
+        assertEquals("Short not", editor.note.value.body)
+    }
+
+    /** Runs what is sent to it only when released, as a busy database thread would. */
+    private class HeldDispatcher : CoroutineDispatcher() {
+        private val held = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            held.addLast(block)
+        }
+
+        fun release() {
+            while (held.isNotEmpty()) held.removeFirst().run()
+        }
     }
 }
