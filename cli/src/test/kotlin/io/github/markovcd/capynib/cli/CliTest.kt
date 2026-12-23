@@ -198,6 +198,21 @@ class CliTest {
     }
 
     @Test
+    fun Empty_trash_leaves_notes_that_sync_with_a_server_to_sync() {
+        env = mapOf("CAPYNIB_TOKEN" to "t", "CAPYNIB_SERVER" to "https://memos.example.com")
+        val id = run("add", "--body", "restored elsewhere meanwhile").out.trim()
+        run("sync")
+        run("delete", id)
+        now += 8.days.inWholeMilliseconds
+
+        val ran = run("empty-trash")
+
+        assertEquals(listOf(ExitCode.USAGE, ""), listOf(ran.code, ran.out))
+        assertTrue(ran.err, ran.err.startsWith("empty-trash: these notes sync with "))
+        assertEquals(ExitCode.OK, run("show", id).code)
+    }
+
+    @Test
     fun A_trash_days_outside_one_to_365_is_refused() {
         for (days in listOf("0", "366", "week")) {
             val ran = run("empty-trash", "--trash-days", days)

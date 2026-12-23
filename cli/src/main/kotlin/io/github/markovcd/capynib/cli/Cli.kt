@@ -61,9 +61,15 @@ class Cli(
         return print(store.get(note.id)!!, args, out)
     }
 
+    /** Notes that sync are left to `sync`, which first hears whether another device restored them. */
     private fun emptyTrash(store: () -> NoteStore, args: Arguments, out: Appendable, err: Appendable): Int {
         val days = trashDays(args) { return usage(err, it) }
-        out.appendLine(store().emptyTrash(clock(), days).toString())
+        val notes = store()
+        notes.syncedWith()?.let {
+            err.appendLine("empty-trash: these notes sync with $it; sync empties their trash")
+            return ExitCode.USAGE
+        }
+        out.appendLine(notes.emptyTrash(clock(), days).toString())
         return ExitCode.OK
     }
 
@@ -309,7 +315,7 @@ class Cli(
             "move" to Command(usage = "ID PLACE                 put at PLACE (0 is first) among the pinned or the other notes") { c -> withNote(c.store, c.operands, c.err) { move(c.store, it, c.operands, c.err) } },
             "delete" to Command(flags = setOf("forever"), usage = "ID [--forever]         move to the trash, or delete for good") { c -> withNote(c.store, c.operands, c.err) { delete(c.store, it, c.args) } },
             "restore" to Command(flags = setOf("json"), usage = "ID [--json]           take out of the trash") { c -> withNote(c.store, c.operands, c.err) { restore(c.store, it, c.args, c.out) } },
-            "empty-trash" to Command(setOf("trash-days"), usage = "[--trash-days N]  delete notes N days (default 7) in the trash; prints how many") { c -> emptyTrash({ c.store }, c.args, c.out, c.err) },
+            "empty-trash" to Command(setOf("trash-days"), usage = "[--trash-days N]  delete notes N days (default 7) in the trash; prints how many. Notes that sync are left to sync") { c -> emptyTrash({ c.store }, c.args, c.out, c.err) },
             "sync" to Command(setOf("server", "trash-days"), setOf("json"), usage = "[--server URL] [--trash-days N] [--json]  token from CAPYNIB_TOKEN") { sync(it.store, it.args, it.out, it.err) },
             "login" to Command(setOf("server"), setOf("json"), usage = "[--server URL] [--json] sign in in the browser; prints a new access token") { login(it.args, it.out, it.err) },
             "server" to Command(setOf("server"), setOf("json"), usage = "[--server URL] [--json] try every call sync makes on its own test memo; token from CAPYNIB_TOKEN") { checkServer(it.args, it.out, it.err) },

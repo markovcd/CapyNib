@@ -222,6 +222,9 @@ class NoteStore(
         }
     }
 
+    /** The account the notes were last synced with; null when they never were. */
+    fun syncedWith(): String? = database.accountQueries.synced().executeAsOneOrNull()
+
     /** Drops note [id] and its recordings and photos from this device. */
     fun purge(id: String) {
         val files = queries.transactionWithResult {
