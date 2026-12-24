@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-24
+
 ### Features
 
 - A pure black dark theme for OLED screens, in Settings.

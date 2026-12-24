@@ -1,0 +1,5 @@
+- Reminders: the bell in a note sets a time for the phone to remind you.
+- A pure black dark theme for OLED screens.
+- Pull the board down to sync now.
+- Trash, typing and dragging sync more reliably, and typing uses less data.
+- Update every device: an older version shows a moved note's place as text at its end.
