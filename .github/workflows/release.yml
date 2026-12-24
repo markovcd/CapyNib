@@ -1,7 +1,8 @@
 # Release, on a pushed tag v<versionName>: the gate runs on the tagged commit, then release.sh builds
 # the APK and app bundle signed with the release key, and they are published as the tag's GitHub
-# release. F-Droid checks its own build of the tag against that APK (docs/adr/0010); the app bundle
-# is the one uploaded to Google Play.
+# release, or added to it when the tag came from a release made on GitHub's website. F-Droid checks
+# its own build of the tag against that APK (docs/adr/0010); the app bundle is the one uploaded to
+# Google Play.
 # No concurrency cancelling: a release finishes what it started.
 name: release
 
@@ -65,5 +66,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$TAG" --verify-tag --title "Capynib ${TAG#v}" --notes-file dist/notes.md \
-            dist/*.apk dist/*.aab dist/SHA256SUMS
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Capynib ${TAG#v}" --notes-file dist/notes.md
+            gh release upload "$TAG" --clobber dist/*.apk dist/*.aab dist/SHA256SUMS
+          else
+            gh release create "$TAG" --verify-tag --title "Capynib ${TAG#v}" --notes-file dist/notes.md \
+              dist/*.apk dist/*.aab dist/SHA256SUMS
+          fi
